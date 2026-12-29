@@ -601,7 +601,7 @@
         + 'for one QR code.';
       form.appendChild(max);
     }
-    routeField(form, 'Final place *', 'rFinal', saved[11],
+    routeField(form, 'Final place *', 'rFinal', saved[20],
       'e.g. Gateway of India, Mumbai');
     var note = document.createElement('p'); note.className = 'muted';
     note.textContent = 'Add up to 20 places in total. Each place can '
