@@ -307,6 +307,8 @@
       errorCorrectionLevel: withLogo ? 'H' : 'M',
       color: { dark: COLORS[currentColor][0], light: COLORS[currentColor][1] }
     }, function (error) {
+      /* Library sets inline 640x640 style; clear it so CSS keeps square. */
+      canvas.style.width = ''; canvas.style.height = '';
       if (error) { errBox.textContent = 'These details are too long for one QR code. Please shorten them.'; return; }
       if (withLogo) drawCentreLogo(canvas);
     });

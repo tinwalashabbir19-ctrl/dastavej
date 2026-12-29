@@ -201,8 +201,15 @@ html[data-theme="dark"] .field textarea::placeholder { color: #5a7a68; }
   padding: 16px; border-radius: 16px; background: var(--cream);
   border: 1px solid var(--line); min-height: 340px; justify-content: center;
 }
-#qrCanvas { max-width: 100%; height: auto; border-radius: 8px; }
-#barcodeSvg { max-width: 100%; }
+/* QR preview must stay a perfect square: the QR library sets an inline
+   640px width AND height, so both are overridden here. */
+#qrCanvas {
+  width: min(320px, 100%) !important; height: auto !important;
+  aspect-ratio: 1 / 1; object-fit: contain; flex: none;
+  border-radius: 8px;
+}
+/* Barcode is intentionally wide. */
+#barcodeSvg { width: min(420px, 100%); height: auto; flex: none; }
 .row { display: flex; gap: 8px; margin: 12px 0; }
 .wrap { flex-wrap: wrap; }
 .chip {
