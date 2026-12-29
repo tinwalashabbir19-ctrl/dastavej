@@ -1,6 +1,6 @@
 /* Dastavej PC companion service worker: offline after first load.
  * Bump CACHE when shipping a new PC version. */
-var CACHE = 'dastavej-pc-v10';
+var CACHE = 'dastavej-pc-v11';
 var ASSETS = [
   './', './index.html', './styles.css', './pdf-studio.css', './logo.svg',
   './config.js', './qr-core.js', './drive-core.js',

@@ -24,12 +24,15 @@
     'Scanning opens a ready email to you',
     'Scanning joins the Wi-Fi without typing the password',
     'Scanning opens the place in Maps',
-    'Scanning opens the full route with all stops in Maps',
+    'Scanning opens the full route, up to 20 places, in Maps',
     'Scanning adds the event to their calendar',
     'Scanning opens UPI payment to you',
     'Scanning opens your social profile',
     'A barcode for products, labels and stock'];
   var MAX_CONTENT = 2100;
+  var ROUTE_MAX_PLACES = 20, ROUTE_MAX_STOPS = 18;
+  var DASTAVEJ_ROUTE_BASE =
+    'https://tinwalashabbir19-ctrl.github.io/dastavej/pc/#route=';
 
   /* Field specs per kind, in the SAME positional order as Android.
    * kind: text|tel|email|url|textarea|select|checkbox|date|time|photo */
@@ -71,11 +74,12 @@
                ['Note','text','Optional']],
     route: [['Travel mode','select','driving|walking|two-wheeler|transit|bicycling'],
             ['Start place *','text','e.g. Bandra Station, Mumbai'],
-            ['Stop 1','text','Optional'],['Stop 2','text','Optional'],
-            ['Stop 3','text','Optional'],['Stop 4','text','Optional'],
-            ['Stop 5','text','Optional'],['Stop 6','text','Optional'],
-            ['Stop 7','text','Optional'],['Stop 8','text','Optional'],
-            ['Stop 9','text','Optional'],
+            ['Stop 1','text','Optional'],['Stop 2','text','Optional'],['Stop 3','text','Optional'],
+            ['Stop 4','text','Optional'],['Stop 5','text','Optional'],['Stop 6','text','Optional'],
+            ['Stop 7','text','Optional'],['Stop 8','text','Optional'],['Stop 9','text','Optional'],
+            ['Stop 10','text','Optional'],['Stop 11','text','Optional'],['Stop 12','text','Optional'],
+            ['Stop 13','text','Optional'],['Stop 14','text','Optional'],['Stop 15','text','Optional'],
+            ['Stop 16','text','Optional'],['Stop 17','text','Optional'],['Stop 18','text','Optional'],
             ['Final place *','text','e.g. Gateway of India, Mumbai']],
     event: [['Event name *','text','e.g. Family function'],
             ['Date *','date',''],
@@ -150,6 +154,79 @@
     var map = { walking:'Walking', 'two-wheeler':'Two-wheeler',
       transit:'Bus / Train', bicycling:'Bicycling' };
     return map[String(mode || '').toLowerCase()] || 'Driving';
+  }
+
+
+  function routeMode(mode) {
+    var m = String(mode || '').trim().toLowerCase();
+    return ['driving','walking','two-wheeler','transit','bicycling']
+      .indexOf(m) >= 0 ? m : 'driving';
+  }
+  function normalizeRouteValues(values) {
+    var out = [], i;
+    for (i = 0; i < 21; i++) out[i] = '';
+    if (!values) return out;
+    if (values.length <= 12) {
+      out[0] = v(values,0); out[1] = v(values,1);
+      for (i = 2; i <= 10; i++) out[i] = v(values,i);
+      out[20] = v(values,11);
+    } else {
+      for (i = 0; i < Math.min(21, values.length); i++) out[i] = v(values,i);
+    }
+    return out;
+  }
+  function routePlacesFromValues(values) {
+    var vals = normalizeRouteValues(values), places = [], i;
+    if (vals[1]) places.push(vals[1]);
+    for (i = 2; i <= 19; i++) if (vals[i]) places.push(vals[i]);
+    if (vals[20]) places.push(vals[20]);
+    return places;
+  }
+  function googleRouteUrl(places, mode) {
+    if (!places || places.length < 2) return '';
+    var url = 'https://www.google.com/maps/dir/?api=1&origin='
+      + enc(places[0]) + '&destination=' + enc(places[places.length - 1]);
+    if (places.length > 2)
+      url += '&waypoints=' + places.slice(1, -1).map(enc).join('|');
+    return url + '&travelmode=' + routeMode(mode);
+  }
+  function dastavejRouteUrl(places, mode) {
+    return DASTAVEJ_ROUTE_BASE + enc(routeMode(mode)) + '/'
+      + places.map(enc).join('/');
+  }
+  function routeLegUrls(places, mode) {
+    var legs = [], start = 0, end;
+    if (!places || places.length < 2) return legs;
+    while (true) {
+      end = Math.min(places.length, start + 11);
+      legs.push(googleRouteUrl(places.slice(start, end), mode));
+      if (end >= places.length) break;
+      start = end - 1;
+    }
+    return legs;
+  }
+  function routePlaces(scan) {
+    var places = [];
+    if (!scan) return places;
+    if (scan.routeStart) places.push(scan.routeStart);
+    (scan.routeStops || []).forEach(function (st) { places.push(st); });
+    if (scan.routeFinal) places.push(scan.routeFinal);
+    return places;
+  }
+  function fillRouteDetails(s) {
+    var places = routePlaces(s);
+    if (s.routeStart) s.details['Start'] = s.routeStart;
+    s.routeStops.forEach(function (st, i) {
+      s.details['Stop ' + (i + 1)] = st;
+    });
+    if (s.routeFinal) s.details['Final place'] = s.routeFinal;
+    s.details['Places'] = places.length + ' places in this route';
+    s.details['Travel mode'] = routeModeLabel(s.routeMode);
+    s.routeLegs = routeLegUrls(places, s.routeMode);
+    if (s.routeLegs.length > 1)
+      s.details['Navigation'] = 'Open Leg 1, then Leg 2. The joining '
+        + 'place repeats, so no place is dropped.';
+    s.geoQuery = s.routeFinal;
   }
 
   /* Build the exact QR content for a kind, or a plain-words error.
@@ -278,24 +355,21 @@
           + enc(query + (lnote ? ' (' + lnote + ')' : '')));
       }
       case 'route': {
-        var rmode = (v(values,0) || 'driving').toLowerCase();
-        if (['driving','walking','two-wheeler','transit','bicycling']
-            .indexOf(rmode) < 0) rmode = 'driving';
-        var rstart = v(values,1), rfin = v(values,11), rstops = [];
-        if (!rstart) return err('Type the start place first. It is needed.');
-        if (!rfin) return err('Type the final place. It is needed.');
-        for (var ri = 2; ri <= 10; ri++)
-          if (v(values,ri)) rstops.push(v(values,ri));
-        if (rstops.length > 9)
-          return err('Google Maps allows up to 9 stops in between.');
-        var rbad = routePlaceError(rstart) || routePlaceError(rfin);
-        rstops.forEach(function (st) { if (!rbad) rbad = routePlaceError(st); });
+        var rmode = routeMode(v(values,0));
+        var rvals = normalizeRouteValues(values);
+        if (!rvals[1]) return err('Type the start place first. It is needed.');
+        if (!rvals[20]) return err('Type the final place. It is needed.');
+        var rplaces = routePlacesFromValues(rvals);
+        if (rplaces.length > ROUTE_MAX_PLACES)
+          return err('Route Map holds up to 20 places in one QR code.');
+        var rbad = null;
+        rplaces.forEach(function (pl) {
+          if (!rbad) rbad = routePlaceError(pl);
+        });
         if (rbad) return err(rbad);
-        var rurl = 'https://www.google.com/maps/dir/?api=1&origin='
-          + enc(rstart) + '&destination=' + enc(rfin)
-          + (rstops.length ? '&waypoints='
-              + rstops.map(enc).join('|') : '')
-          + '&travelmode=' + rmode;
+        var rurl = rplaces.length <= 11
+          ? googleRouteUrl(rplaces, rmode)
+          : dastavejRouteUrl(rplaces, rmode);
         if (rurl.length > MAX_CONTENT)
           return err('These places are too long for one QR code. Please shorten the addresses.');
         return ok(rurl);
@@ -383,9 +457,9 @@
         if (line.startsWith('FN:')) first = line.substring(3);
       });
     } else if (type === 'route') {
-      var rq = queryParams(content || '');
-      if (rq.origin && rq.destination)
-        first = rq.origin + ' \u2192 ' + rq.destination;
+      var rinfo = parseScan('QR_CODE', content || '');
+      if (rinfo.routeStart && rinfo.routeFinal)
+        first = rinfo.routeStart + ' \u2192 ' + rinfo.routeFinal;
     } else if (type === 'event') {
       content.split('\n').forEach(function (line) {
         if (line.startsWith('SUMMARY:')) first = line.substring(8);
@@ -450,7 +524,7 @@
       wifiSsid:'', wifiPassword:'', wifiSec:'', coords:'',
       eventTitle:'', eventPlace:'', eventDesc:'', eventStartRaw:'',
       eventEndRaw:'', upiId:'', rawText:'', routeStart:'', routeFinal:'',
-      routeMode:'', routeStops:[], format: format || '' };
+      routeMode:'', routeStops:[], routeLegs:[], format: format || '' };
     var t = text == null ? '' : String(text).trim();
     s.rawText = t;
     var low = t.toLowerCase();
@@ -590,6 +664,29 @@
       if (/instagram\.com|facebook\.com|youtube\.com|youtu\.be|x\.com\/|twitter\.com|linkedin\.com/.test(low)) {
         s.kind = 'social'; s.heading = 'Social Profile';
       }
+      if (low.indexOf('tinwalashabbir19-ctrl.github.io/dastavej/pc/#route=') >= 0
+          || low.indexOf('/dastavej/pc/#route=') >= 0) {
+        s.kind = 'route'; s.heading = 'Route Map'; s.details = {};
+        var payload = t.substring(t.indexOf('#route=') + 7);
+        var parts = payload.split('/');
+        var dplaces = [];
+        if (parts.length >= 3) {
+          s.routeMode = routeMode(dec(parts[0]));
+          parts.slice(1).forEach(function (part) {
+            var place = dec(part).trim();
+            if (place) dplaces.push(place);
+          });
+        }
+        if (dplaces.length > ROUTE_MAX_PLACES)
+          dplaces = dplaces.slice(0, ROUTE_MAX_PLACES);
+        if (dplaces.length >= 2) {
+          s.routeStart = dplaces[0];
+          s.routeFinal = dplaces[dplaces.length - 1];
+          s.routeStops = dplaces.slice(1, -1);
+        } else s.routeMode = 'driving';
+        fillRouteDetails(s);
+        return s;
+      }
       if (low.indexOf('google.com/maps/dir') >= 0
           || low.indexOf('maps.google.com/maps/dir') >= 0) {
         var dq = queryParams(t);
@@ -616,13 +713,7 @@
             }
           }
         }
-        if (s.routeStart) s.details['Start'] = s.routeStart;
-        s.routeStops.forEach(function (st, i) {
-          s.details['Stop ' + (i + 1)] = st;
-        });
-        if (s.routeFinal) s.details['Final place'] = s.routeFinal;
-        s.details['Travel mode'] = routeModeLabel(s.routeMode);
-        s.geoQuery = s.routeFinal;
+        fillRouteDetails(s);
         return s;
       }
       if (/maps\.google|google\.com\/maps|maps\.app\.goo/.test(low)) {
@@ -680,10 +771,20 @@
         add('openMaps', 'Open in Maps'); add('copyGeo', 'Copy Place');
         add('share', 'Share');
         break;
-      case 'route':
-        add('openRoute', 'Open Route in Maps');
+      case 'route': {
+        var rcount = routePlaces(s).length;
+        if (rcount > 11 && s.routeLegs && s.routeLegs.length > 1) {
+          var legStart = 1;
+          s.routeLegs.forEach(function (leg, i) {
+            var legEnd = Math.min(rcount, legStart + 10);
+            add('openRouteLeg' + (i + 1), 'Open Leg ' + (i + 1)
+              + ' in Maps (Places ' + legStart + '-' + legEnd + ')');
+            legStart = legEnd;
+          });
+        } else add('openRoute', 'Open Route in Maps');
         add('copy', 'Copy Route Link'); add('share', 'Share');
         break;
+      }
       case 'event':
         add('addCalendar', 'Add to Calendar');
         if (s.eventPlace) add('openMaps', 'Open Place in Maps');
@@ -763,10 +864,12 @@
 
 
 
-  /* Route markers: S green, stops 1..9 own colours, F red. Same order
+  /* Route markers: S green, stops 1..18 own colours, F red. Same order
    * and colours as Android. Maps pins themselves are Google's. */
   var ROUTE_PIN_COLORS = ['#1B8A4B','#1565C0','#6A1B9A','#EF6C00',
-    '#00838F','#AD1457','#4527A0','#2E7D32','#C62828','#283593','#D32F2F'];
+    '#00838F','#AD1457','#4527A0','#2E7D32','#C62828','#283593',
+    '#00695C','#8E24AA','#F4511E','#039BE5','#7CB342','#5E35B1',
+    '#00ACC1','#D81B60','#3949AB','#D32F2F'];
   var ROUTE_PINS_NOTE = 'Markers S, 1, 2 ... F show the exact order. '
     + 'Inside Google Maps the pins are Google\'s own; follow S to F '
     + 'in this order.';
@@ -777,18 +880,10 @@
       var role = i === 0 ? 'Start'
         : (i === total - 1 ? 'Final place' : 'Stop ' + i);
       var color = i === 0 ? ROUTE_PIN_COLORS[0]
-        : (i === total - 1 ? ROUTE_PIN_COLORS[10]
-          : ROUTE_PIN_COLORS[Math.min(9, i)]);
+        : (i === total - 1 ? ROUTE_PIN_COLORS[19]
+          : ROUTE_PIN_COLORS[Math.min(18, i)]);
       return { label: label, role: role, color: color, place: place };
     });
-  }
-  function routePlacesFromValues(values) {
-    var places = [];
-    if (values[1] && String(values[1]).trim()) places.push(String(values[1]).trim());
-    for (var i = 2; i <= 10; i++)
-      if (values[i] && String(values[i]).trim()) places.push(String(values[i]).trim());
-    if (values[11] && String(values[11]).trim()) places.push(String(values[11]).trim());
-    return places;
   }
 
   /* Gallery-image decode ladder (same class fix as Android GalleryDecode):
@@ -893,5 +988,9 @@
     imgScale: imgScale, imgRotate: imgRotate, imgCrop: imgCrop,
     imgContrast: imgContrast, routeMarkers: routeMarkers,
     routePlacesFromValues: routePlacesFromValues,
+    normalizeRouteValues: normalizeRouteValues,
+    googleRouteUrl: googleRouteUrl, dastavejRouteUrl: dastavejRouteUrl,
+    routeLegUrls: routeLegUrls, routePlaces: routePlaces,
+    ROUTE_MAX_PLACES: ROUTE_MAX_PLACES,
     ROUTE_PINS_NOTE: ROUTE_PINS_NOTE };
 });

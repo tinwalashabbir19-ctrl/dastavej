@@ -151,7 +151,8 @@
     var idx = Core.TYPES.indexOf(type);
     $('formTitle').textContent = T('qr_' + type);
     $('formDesc').textContent = Core.TYPE_DESCS[idx];
-    if (presetValues) fieldValues[type] = presetValues.slice();
+    if (presetValues) fieldValues[type] = type === 'route'
+      ? Core.normalizeRouteValues(presetValues) : presetValues.slice();
     buildForm();
     updatePreview();
   }
@@ -287,8 +288,8 @@
     form.appendChild(b);
     return b;
   }
-  /* Route Map: mode, start, up to 9 stops, final place.
-   * Values: [mode, start, stop1..9, final] - same as Android. */
+  /* Route Map: mode, start, up to 18 stops, final place (20 total).
+   * Values: [mode, start, stop1..18, final] - same as Android. */
 
   /* Numbered coloured route markers S, 1, 2 ... F (same as Android). */
   function routeMarkerList(places) {
@@ -454,7 +455,7 @@
     if (qr && currentContent) ctx.drawImage(qr, 60, y + 20, 440, 440);
     ctx.fillStyle = '#0B3D2E'; ctx.font = 'bold 38px sans-serif';
     ctx.fillText('Scan to open route', 540, y + 120);
-    ctx.fillText('in Google Maps', 540, y + 175);
+    ctx.fillText(places.length > 11 ? 'Leg 1, then Leg 2' : 'in Google Maps', 540, y + 175);
     ctx.fillStyle = '#4A6B5D'; ctx.font = '31px sans-serif';
     var noteWords = Core.ROUTE_PINS_NOTE.split(' '), nline = '', ny = y + 245;
     noteWords.forEach(function (word) {
@@ -470,27 +471,62 @@
     if (Core.routePlacesFromValues(readValues()).length < 2) {
       toast('Type start and final place first.'); return;
     }
-    routeCardCanvas().toBlob(function (blob) {
-      if (!asPdf) {
+    var card = routeCardCanvas();
+    if (!asPdf) {
+      card.toBlob(function (blob) {
         download(blob, 'Dastavej-Route-Card.png');
         recordHistory(); toast('Route Card image downloaded.');
-        return;
-      }
-      blob.arrayBuffer().then(function (buf) {
-        return makeQrPdf(buf, currentContent);
-      }).then(function (pdfBytes) {
-        download(new Blob([pdfBytes], { type: 'application/pdf' }),
-          'Dastavej-Route-Card.pdf');
-        recordHistory(); toast('Route Card PDF downloaded.');
-      }).catch(function () { toast('Could not make the PDF. Try image.'); });
-    }, 'image/png');
+      }, 'image/png');
+      return;
+    }
+    // Slice tall 20-place cards over readable PDF pages.
+    var PDFLib = window.PDFLib;
+    var sliceH = Math.floor((842 - 60) * card.width / (595 - 60));
+    var slices = [];
+    for (var top = 0; top < card.height; top += sliceH) {
+      (function (y0) {
+        var hh = Math.min(sliceH, card.height - y0);
+        var c = document.createElement('canvas');
+        c.width = card.width; c.height = hh;
+        c.getContext('2d').drawImage(card, 0, y0, card.width, hh,
+          0, 0, card.width, hh);
+        slices.push(new Promise(function (resolve) {
+          c.toBlob(function (blob) {
+            blob.arrayBuffer().then(resolve);
+          }, 'image/png');
+        }));
+      })(top);
+    }
+    Promise.all(slices).then(function (bufs) {
+      return PDFLib.PDFDocument.create().then(function (doc) {
+        doc.setTitle('Dastavej Route Map');
+        doc.setProducer('Dastavej QR Generator & PDF');
+        var chain = Promise.resolve();
+        bufs.forEach(function (buf) {
+          chain = chain.then(function () {
+            return doc.embedPng(buf).then(function (img) {
+              var page = doc.addPage([595, 842]);
+              var w = 535, h = w * img.height / img.width;
+              page.drawImage(img, { x: 30, y: 842 - 30 - h,
+                width: w, height: h });
+            });
+          });
+        });
+        return chain.then(function () { return doc.save(); });
+      });
+    }).then(function (pdfBytes) {
+      download(new Blob([pdfBytes], { type: 'application/pdf' }),
+        'Dastavej-Route-Card.pdf');
+      recordHistory(); toast('Route Card PDF downloaded.');
+    }).catch(function () { toast('Could not make the PDF. Try image.'); });
   }
 
   function buildRouteForm(form) {
-    var saved = fieldValues.route || [];
+    var saved = Core.normalizeRouteValues(fieldValues.route || []);
+    fieldValues.route = saved.slice();
     if (routeStops < 0) {
       routeStops = 1;
-      for (var i = 2; i <= 10; i++)
+      for (var i = 2; i <= 19; i++)
         if (saved[i] && String(saved[i]).trim()) routeStops = i - 1;
     }
     var wrap = document.createElement('div'); wrap.className = 'field';
@@ -546,30 +582,33 @@
         down.disabled = stop >= routeStops - 1;
         routeButton(form, 'Remove Stop', false, function () {
           var vals = readValues();
-          for (var j = 2 + stop; j < 10; j++) vals[j] = vals[j + 1];
-          vals[10] = '';
+          for (var j = 2 + stop; j < 19; j++) vals[j] = vals[j + 1];
+          vals[19] = '';
           routeStops = Math.max(0, routeStops - 1);
           fieldValues.route = vals; buildForm(); updatePreview();
         });
       })(sIdx);
     }
-    if (routeStops < 9) {
+    if (routeStops < 18) {
       routeButton(form, 'Add Stop', true, function () {
         readValues();
-        routeStops = Math.min(9, routeStops + 1);
+        routeStops = Math.min(18, routeStops + 1);
         buildForm(); updatePreview();
       });
     } else {
       var max = document.createElement('p'); max.className = 'muted';
-      max.textContent = '9 stops added. Google Maps allows up to 9 stops '
-        + 'in between start and final place.';
+      max.textContent = '20 places added. This is the full route '
+        + 'for one QR code.';
       form.appendChild(max);
     }
     routeField(form, 'Final place *', 'rFinal', saved[11],
       'e.g. Gateway of India, Mumbai');
     var note = document.createElement('p'); note.className = 'muted';
-    note.textContent = 'Each place can be a name or address, or map numbers '
-      + 'like 19.0760,72.8777. Scanning opens the full route in Maps.';
+    note.textContent = 'Add up to 20 places in total. Each place can '
+      + 'be a name or address, or map numbers like 19.0760,72.8777. '
+      + 'Up to 11 places opens directly in Google Maps. More places '
+      + 'opens the Dastavej route page with Leg 1 and Leg 2 buttons, '
+      + 'so no place is dropped.';
     form.appendChild(note);
     var prevLab = document.createElement('p');
     prevLab.innerHTML = '<b>Route markers preview</b>';
@@ -593,9 +632,9 @@
       var rv = [];
       rv[0] = $('rMode') ? $('rMode').value : 'driving';
       rv[1] = $('rStart') ? $('rStart').value : '';
-      for (var i = 0; i < 9; i++)
+      for (var i = 0; i < 18; i++)
         rv[2 + i] = $('rStop' + i) ? $('rStop' + i).value : '';
-      rv[11] = $('rFinal') ? $('rFinal').value : '';
+      rv[20] = $('rFinal') ? $('rFinal').value : '';
       fieldValues.route = rv.slice();
       return rv;
     }
@@ -829,7 +868,10 @@
         box.appendChild(routeZoomPreview(places));
         box.appendChild(routeMarkerList(places));
         var rn = document.createElement('p'); rn.className = 'muted';
-        rn.textContent = Core.ROUTE_PINS_NOTE;
+        rn.textContent = Core.ROUTE_PINS_NOTE + (places.length > 11
+          ? ' This route has ' + places.length + ' places, so navigation '
+            + 'opens in legs. Leg 1 is Places 1-11, Leg 2 continues from '
+            + 'the joining place.' : '');
         box.appendChild(rn);
       }
     }
@@ -848,6 +890,12 @@
   }
   function runScanAction(id, s) {
     var digits = Core.digits;
+    if (id.indexOf('openRouteLeg') === 0) {
+      var leg = parseInt(id.substring('openRouteLeg'.length), 10) - 1;
+      if (s.routeLegs && s.routeLegs[leg])
+        window.open(s.routeLegs[leg], '_blank');
+      return;
+    }
     switch (id) {
       case 'addContact': {
         var vcf = s.rawText.toLowerCase().startsWith('begin:vcard')
@@ -1650,4 +1698,15 @@
   /* ---------- start ---------- */
   selectType('contact');
   renderHistory();
+  /* Dastavej route link (12-20 places): #route=mode/place/place...
+   * Open Scan screen with S/1..18/F markers and Leg buttons. */
+  function openHashRoute() {
+    if ((location.hash || '').indexOf('#route=') !== 0) return false;
+    var btn = document.querySelector('.nav-item[data-screen="scan"]');
+    if (btn) btn.click();
+    showScanResult('QR_CODE', location.href);
+    return true;
+  }
+  openHashRoute();
+  window.addEventListener('hashchange', openHashRoute);
 })();
