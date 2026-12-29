@@ -189,16 +189,42 @@
       } else if (kind === 'photo') {
         input = document.createElement('input');
         input.type = 'file'; input.accept = 'image/*';
+        input.id = 'f' + i;
         var note = document.createElement('p'); note.className = 'muted';
         note.textContent = 'Optional. The photo is shrunk very small; '
           + 'some scanner apps ignore it. Without photo scans fastest.';
-        wrap.appendChild(input); wrap.appendChild(note);
+        var row = document.createElement('div');
+        row.style.display = 'flex'; row.style.gap = '10px';
+        row.style.alignItems = 'center'; row.style.flexWrap = 'wrap';
+        var thumb = document.createElement('img');
+        thumb.alt = 'Contact photo preview';
+        thumb.style.width = '56px'; thumb.style.height = '56px';
+        thumb.style.objectFit = 'cover'; thumb.style.borderRadius = '12px';
+        var removeBtn = document.createElement('button');
+        removeBtn.type = 'button'; removeBtn.className = 'btn';
+        removeBtn.textContent = 'Remove photo';
+        function refreshPhotoUi() {
+          var has = !!photoB64;
+          thumb.style.display = has ? '' : 'none';
+          if (has) thumb.src = 'data:image/jpeg;base64,' + photoB64;
+          removeBtn.style.display = has ? '' : 'none';
+        }
+        removeBtn.addEventListener('click', function () {
+          photoB64 = '';
+          input.value = '';
+          if (fieldValues[currentType]) fieldValues[currentType][i] = '';
+          refreshPhotoUi();
+          updatePreview();
+        });
         input.addEventListener('change', function () {
-          if (!input.files[0]) { photoB64 = ''; updatePreview(); return; }
+          if (!input.files[0]) { photoB64 = ''; refreshPhotoUi(); updatePreview(); return; }
           shrinkPhoto(input.files[0], function (b64) {
-            photoB64 = b64; updatePreview();
+            photoB64 = b64; refreshPhotoUi(); updatePreview();
           });
         });
+        row.appendChild(input); row.appendChild(thumb); row.appendChild(removeBtn);
+        wrap.appendChild(row); wrap.appendChild(note);
+        refreshPhotoUi();
         form.appendChild(wrap);
         return;
       } else {
