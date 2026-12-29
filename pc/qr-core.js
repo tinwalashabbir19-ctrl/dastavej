@@ -1,5 +1,5 @@
 /* Dastavej QR Generator & PDF - shared QR core (PC).
- * Mirrors Android QrGen.java exactly: same 13 kinds, same field order,
+ * Mirrors Android QrGen.java exactly: same 14 kinds, same field order,
  * same payload strings, same history serialization, so phone and PC
  * stay one product. Pure JS, no DOM: unit-testable in Node.
  * See PROVISIONS.md for the shared-format contract. */
@@ -10,9 +10,9 @@
   'use strict';
 
   var TYPES = ['contact','text','link','whatsapp','phone','sms','email',
-    'wifi','location','event','upi','social','barcode'];
+    'wifi','location','route','event','upi','social','barcode'];
   var TYPE_LABELS = ['Phone Contact','Text','Website Link','WhatsApp',
-    'Phone Call','SMS Message','Email','Wi-Fi','Location / Map',
+    'Phone Call','SMS Message','Email','Wi-Fi','Location / Map','Route Map',
     'Calendar Event','UPI Payment','Social Profile','Barcode'];
   var TYPE_DESCS = [
     'Scanning saves your name, number and details in their phone',
@@ -24,6 +24,7 @@
     'Scanning opens a ready email to you',
     'Scanning joins the Wi-Fi without typing the password',
     'Scanning opens the place in Maps',
+    'Scanning opens the full route with all stops in Maps',
     'Scanning adds the event to their calendar',
     'Scanning opens UPI payment to you',
     'Scanning opens your social profile',
@@ -68,6 +69,14 @@
                ['Latitude','text','Optional, e.g. 19.0760'],
                ['Longitude','text','Optional, e.g. 72.8777'],
                ['Note','text','Optional']],
+    route: [['Travel mode','select','driving|walking|two-wheeler|transit|bicycling'],
+            ['Start place *','text','e.g. Bandra Station, Mumbai'],
+            ['Stop 1','text','Optional'],['Stop 2','text','Optional'],
+            ['Stop 3','text','Optional'],['Stop 4','text','Optional'],
+            ['Stop 5','text','Optional'],['Stop 6','text','Optional'],
+            ['Stop 7','text','Optional'],['Stop 8','text','Optional'],
+            ['Stop 9','text','Optional'],
+            ['Final place *','text','e.g. Gateway of India, Mumbai']],
     event: [['Event name *','text','e.g. Family function'],
             ['Date *','date',''],
             ['Start time *','time',''],
@@ -122,6 +131,25 @@
     if (am && h === 12) h = 0;
     if (h < 0 || h > 23 || m < 0 || m > 59) return null;
     return (h < 10 ? '0' : '') + h + (m < 10 ? '0' : '') + m;
+  }
+
+  function routePlaceError(place) {
+    var p = String(place).split(',');
+    if (p.length === 2) {
+      if (/^-?\d+(\.\d+)?$/.test(p[0].trim())
+          && /^-?\d+(\.\d+)?$/.test(p[1].trim())) {
+        var la = parseFloat(p[0].trim()), lo = parseFloat(p[1].trim());
+        if (la < -90 || la > 90 || lo < -180 || lo > 180)
+          return 'Those map numbers look wrong. Latitude is -90 to 90, '
+            + 'longitude is -180 to 180. Example: 19.0760,72.8777';
+      }
+    }
+    return null;
+  }
+  function routeModeLabel(mode) {
+    var map = { walking:'Walking', 'two-wheeler':'Two-wheeler',
+      transit:'Bus / Train', bicycling:'Bicycling' };
+    return map[String(mode || '').toLowerCase()] || 'Driving';
   }
 
   /* Build the exact QR content for a kind, or a plain-words error.
@@ -249,6 +277,29 @@
         return ok('https://maps.google.com/?q='
           + enc(query + (lnote ? ' (' + lnote + ')' : '')));
       }
+      case 'route': {
+        var rmode = (v(values,0) || 'driving').toLowerCase();
+        if (['driving','walking','two-wheeler','transit','bicycling']
+            .indexOf(rmode) < 0) rmode = 'driving';
+        var rstart = v(values,1), rfin = v(values,11), rstops = [];
+        if (!rstart) return err('Type the start place first. It is needed.');
+        if (!rfin) return err('Type the final place. It is needed.');
+        for (var ri = 2; ri <= 10; ri++)
+          if (v(values,ri)) rstops.push(v(values,ri));
+        if (rstops.length > 9)
+          return err('Google Maps allows up to 9 stops in between.');
+        var rbad = routePlaceError(rstart) || routePlaceError(rfin);
+        rstops.forEach(function (st) { if (!rbad) rbad = routePlaceError(st); });
+        if (rbad) return err(rbad);
+        var rurl = 'https://www.google.com/maps/dir/?api=1&origin='
+          + enc(rstart) + '&destination=' + enc(rfin)
+          + (rstops.length ? '&waypoints='
+              + rstops.map(enc).join('|') : '')
+          + '&travelmode=' + rmode;
+        if (rurl.length > MAX_CONTENT)
+          return err('These places are too long for one QR code. Please shorten the addresses.');
+        return ok(rurl);
+      }
       case 'event': {
         var etitle=v(values,0), date=v(values,1), start=v(values,2),
             end=v(values,3), eplace=v(values,4), desc=v(values,5);
@@ -331,6 +382,10 @@
       content.split('\n').forEach(function (line) {
         if (line.startsWith('FN:')) first = line.substring(3);
       });
+    } else if (type === 'route') {
+      var rq = queryParams(content || '');
+      if (rq.origin && rq.destination)
+        first = rq.origin + ' \u2192 ' + rq.destination;
     } else if (type === 'event') {
       content.split('\n').forEach(function (line) {
         if (line.startsWith('SUMMARY:')) first = line.substring(8);
@@ -394,7 +449,8 @@
       website:'', note:'', photoB64:'', subject:'', body:'',
       wifiSsid:'', wifiPassword:'', wifiSec:'', coords:'',
       eventTitle:'', eventPlace:'', eventDesc:'', eventStartRaw:'',
-      eventEndRaw:'', upiId:'', rawText:'', format: format || '' };
+      eventEndRaw:'', upiId:'', rawText:'', routeStart:'', routeFinal:'',
+      routeMode:'', routeStops:[], format: format || '' };
     var t = text == null ? '' : String(text).trim();
     s.rawText = t;
     var low = t.toLowerCase();
@@ -534,6 +590,41 @@
       if (/instagram\.com|facebook\.com|youtube\.com|youtu\.be|x\.com\/|twitter\.com|linkedin\.com/.test(low)) {
         s.kind = 'social'; s.heading = 'Social Profile';
       }
+      if (low.indexOf('google.com/maps/dir') >= 0
+          || low.indexOf('maps.google.com/maps/dir') >= 0) {
+        var dq = queryParams(t);
+        s.kind = 'route'; s.heading = 'Route Map'; s.details = {};
+        s.routeStart = dq.origin || '';
+        s.routeFinal = dq.destination || '';
+        s.routeMode = dq.travelmode || 'driving';
+        if (dq.waypoints)
+          dq.waypoints.split('|').forEach(function (st) {
+            if (st.trim()) s.routeStops.push(st.trim());
+          });
+        if (!s.routeStart && !s.routeFinal) {
+          var di = low.indexOf('/maps/dir/');
+          if (di >= 0) {
+            var places = [];
+            t.substring(di + 10).split(/[?#]/)[0].split('/')
+              .forEach(function (seg) {
+                if (seg.trim()) places.push(dec(seg.replace(/\+/g,' ')));
+              });
+            if (places.length >= 2) {
+              s.routeStart = places[0];
+              s.routeFinal = places[places.length - 1];
+              s.routeStops = places.slice(1, -1);
+            }
+          }
+        }
+        if (s.routeStart) s.details['Start'] = s.routeStart;
+        s.routeStops.forEach(function (st, i) {
+          s.details['Stop ' + (i + 1)] = st;
+        });
+        if (s.routeFinal) s.details['Final place'] = s.routeFinal;
+        s.details['Travel mode'] = routeModeLabel(s.routeMode);
+        s.geoQuery = s.routeFinal;
+        return s;
+      }
       if (/maps\.google|google\.com\/maps|maps\.app\.goo/.test(low)) {
         s.kind = 'location'; s.heading = 'Location / Map';
         var mq = queryParams(t);
@@ -588,6 +679,10 @@
       case 'location':
         add('openMaps', 'Open in Maps'); add('copyGeo', 'Copy Place');
         add('share', 'Share');
+        break;
+      case 'route':
+        add('openRoute', 'Open Route in Maps');
+        add('copy', 'Copy Route Link'); add('share', 'Share');
         break;
       case 'event':
         add('addCalendar', 'Add to Calendar');
@@ -671,6 +766,6 @@
     formatName: formatName, parseScan: parseScan, scanActions: scanActions,
     serializeHistory: serializeHistory, parseHistory: parseHistory,
     addHistory: addHistory, BACKUP_DATA_NAME: BACKUP_DATA_NAME,
-    makeBackupData: makeBackupData, parseBackupData: parseBackupData,
+    makeBackupData: makeBackupData, parseBackupData: parseBackupData, routeModeLabel: routeModeLabel,
     digits: digits };
 });

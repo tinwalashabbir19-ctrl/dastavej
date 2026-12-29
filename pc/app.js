@@ -130,6 +130,7 @@
   var currentContent = null;
   var photoB64 = '';
   var fieldValues = {}; // type -> [values], survives type switching
+  var routeStops = -1; // visible stop fields, -1 = derive from values
 
   var kindGrid = $('kindGrid');
   Core.TYPES.forEach(function (type, i) {
@@ -168,6 +169,7 @@
 
   function buildForm() {
     var form = $('qrForm'); form.innerHTML = '';
+    if (currentType === 'route') { buildRouteForm(form); return; }
     var specs = Core.FIELDS[currentType];
     var saved = fieldValues[currentType] || [];
     specs.forEach(function (spec, i) {
@@ -260,7 +262,131 @@
     img.src = URL.createObjectURL(file);
   }
 
+
+  var ROUTE_MODES = [['driving','Driving'],['walking','Walking'],
+    ['two-wheeler','Two-wheeler'],['transit','Bus / Train'],
+    ['bicycling','Bicycling']];
+  function routeField(form, label, id, value, hint) {
+    var wrap = document.createElement('div'); wrap.className = 'field';
+    var lab = document.createElement('label');
+    lab.textContent = label; lab.htmlFor = id;
+    var input = document.createElement('input');
+    input.type = 'text'; input.id = id; input.value = value || '';
+    if (hint) input.placeholder = hint;
+    input.addEventListener('input', updatePreview);
+    wrap.appendChild(lab); wrap.appendChild(input);
+    form.appendChild(wrap);
+    return input;
+  }
+  function routeButton(form, label, primary, fn) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn' + (primary ? ' btn-primary' : '');
+    b.textContent = label;
+    b.style.margin = '4px 8px 10px 0';
+    b.addEventListener('click', fn);
+    form.appendChild(b);
+    return b;
+  }
+  /* Route Map: mode, start, up to 9 stops, final place.
+   * Values: [mode, start, stop1..9, final] - same as Android. */
+  function buildRouteForm(form) {
+    var saved = fieldValues.route || [];
+    if (routeStops < 0) {
+      routeStops = 1;
+      for (var i = 2; i <= 10; i++)
+        if (saved[i] && String(saved[i]).trim()) routeStops = i - 1;
+    }
+    var wrap = document.createElement('div'); wrap.className = 'field';
+    var lab = document.createElement('label');
+    lab.textContent = 'How will you travel?'; lab.htmlFor = 'rMode';
+    var sel = document.createElement('select'); sel.id = 'rMode';
+    ROUTE_MODES.forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m[0]; o.textContent = m[1];
+      if ((saved[0] || 'driving') === m[0]) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change', updatePreview);
+    wrap.appendChild(lab); wrap.appendChild(sel);
+    form.appendChild(wrap);
+
+    routeField(form, 'Start place *', 'rStart', saved[1],
+      'e.g. Bandra Station, Mumbai');
+    routeButton(form, 'Use my current location', false, function () {
+      if (!navigator.geolocation) {
+        toast('Location is not available in this browser. Type the start place.');
+        return;
+      }
+      toast('Finding your location…');
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var el = $('rStart');
+        if (el) el.value = pos.coords.latitude.toFixed(6) + ','
+          + pos.coords.longitude.toFixed(6);
+        toast('Start place set to your current location.');
+        updatePreview();
+      }, function () {
+        toast('Location could not be found. Type the start place instead.');
+      }, { timeout: 10000 });
+    });
+
+    for (var sIdx = 0; sIdx < routeStops; sIdx++) {
+      (function (stop) {
+        routeField(form, 'Stop ' + (stop + 1) + ' (optional)',
+          'rStop' + stop, saved[2 + stop], 'e.g. Dadar Station, Mumbai');
+        var up = routeButton(form, 'Move Up', false, function () {
+          var vals = readValues();
+          var tmp = vals[2 + stop];
+          vals[2 + stop] = vals[1 + stop]; vals[1 + stop] = tmp;
+          fieldValues.route = vals; buildForm(); updatePreview();
+        });
+        up.disabled = stop === 0;
+        var down = routeButton(form, 'Move Down', false, function () {
+          var vals = readValues();
+          var tmp = vals[2 + stop];
+          vals[2 + stop] = vals[3 + stop]; vals[3 + stop] = tmp;
+          fieldValues.route = vals; buildForm(); updatePreview();
+        });
+        down.disabled = stop >= routeStops - 1;
+        routeButton(form, 'Remove Stop', false, function () {
+          var vals = readValues();
+          for (var j = 2 + stop; j < 10; j++) vals[j] = vals[j + 1];
+          vals[10] = '';
+          routeStops = Math.max(0, routeStops - 1);
+          fieldValues.route = vals; buildForm(); updatePreview();
+        });
+      })(sIdx);
+    }
+    if (routeStops < 9) {
+      routeButton(form, 'Add Stop', true, function () {
+        readValues();
+        routeStops = Math.min(9, routeStops + 1);
+        buildForm(); updatePreview();
+      });
+    } else {
+      var max = document.createElement('p'); max.className = 'muted';
+      max.textContent = '9 stops added. Google Maps allows up to 9 stops '
+        + 'in between start and final place.';
+      form.appendChild(max);
+    }
+    routeField(form, 'Final place *', 'rFinal', saved[11],
+      'e.g. Gateway of India, Mumbai');
+    var note = document.createElement('p'); note.className = 'muted';
+    note.textContent = 'Each place can be a name or address, or map numbers '
+      + 'like 19.0760,72.8777. Scanning opens the full route in Maps.';
+    form.appendChild(note);
+  }
+
   function readValues() {
+    if (currentType === 'route') {
+      var rv = [];
+      rv[0] = $('rMode') ? $('rMode').value : 'driving';
+      rv[1] = $('rStart') ? $('rStart').value : '';
+      for (var i = 0; i < 9; i++)
+        rv[2 + i] = $('rStop' + i) ? $('rStop' + i).value : '';
+      rv[11] = $('rFinal') ? $('rFinal').value : '';
+      fieldValues.route = rv.slice();
+      return rv;
+    }
     var specs = Core.FIELDS[currentType];
     var values = [];
     specs.forEach(function (spec, i) {
@@ -369,7 +495,9 @@
         document.querySelectorAll('#colorRow .chip').forEach(function (c) {
           c.classList.toggle('active',
             parseInt(c.dataset.color, 10) === currentColor); });
-        photoB64 = e.values && e.values[11] ? e.values[11] : '';
+        photoB64 = e.type === 'contact' && e.values && e.values[11]
+          ? e.values[11] : '';
+        routeStops = -1;
         selectType(e.type, e.values || []);
         window.scrollTo(0, 0);
       });
@@ -523,6 +651,8 @@
       case 'copyNum': copyText(s.phone || s.whatsapp, 'Number copied.'); break;
       case 'copyEmail': copyText(s.email, 'Email address copied.'); break;
       case 'copyGeo': copyText(s.geoQuery || s.coords, 'Place copied.'); break;
+      case 'openRoute':
+        window.open(s.url, '_blank'); break;
       case 'openMaps':
         window.open('https://maps.google.com/?q='
           + encodeURIComponent(s.geoQuery || s.coords || s.eventPlace), '_blank');
