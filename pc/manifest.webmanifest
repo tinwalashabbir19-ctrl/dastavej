@@ -1,1 +1,37 @@
-{"background_color":"#0b3d2e","description":"QR generator, PDF editor, scanner, signer and reader in one.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"}],"lang":"en","name":"Dastavej QR Generator & PDF","scope":"./","short_name":"Dastavej","start_url":"./index.html","theme_color":"#0b3d2e"}
+{
+  "background_color": "#0b3d2e",
+  "description": "QR generator, PDF editor, scanner, signer and reader in one.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "logo.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icons/icon-512.png",
+      "type": "image/png"
+    }
+  ],
+  "lang": "en",
+  "name": "Dastavej QR Generator & PDF",
+  "scope": "./",
+  "short_name": "Dastavej",
+  "start_url": "./index.html",
+  "theme_color": "#0b3d2e"
+}

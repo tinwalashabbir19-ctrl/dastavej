@@ -10,4 +10,4 @@
  * not from the installed local-file app. Phone connect works regardless. */
 window.DASTAVEJ_GOOGLE_WEB_CLIENT_ID =
   '1023829393397-ca8jvgbpmciebai3uu3vhtefa5rfh8cq.apps.googleusercontent.com';
-window.DASTAVEJ_APP_VERSION = '1.0.12';
+window.DASTAVEJ_APP_VERSION = '1.0.16';

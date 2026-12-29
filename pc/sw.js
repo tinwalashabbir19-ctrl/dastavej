@@ -1,9 +1,10 @@
 /* Dastavej PC companion service worker: offline after first load.
  * Bump CACHE when shipping a new PC version. */
-var CACHE = 'dastavej-pc-v5';
+var CACHE = 'dastavej-pc-v6';
 var ASSETS = [
-  './', './index.html', './styles.css', './config.js', './qr-core.js', './drive-core.js',
-  './app.js', './i18n.js', './manifest.webmanifest',
+  './', './index.html', './styles.css', './pdf-studio.css', './logo.svg',
+  './config.js', './qr-core.js', './drive-core.js',
+  './app.js', './pdf-studio.js', './i18n.js', './manifest.webmanifest',
   './icons/logo.png', './icons/icon-192.png', './icons/icon-512.png',
   './vendor/qrcode.min.js', './vendor/jsQR.js',
   './vendor/JsBarcode.all.min.js', './vendor/pdf-lib.min.js',

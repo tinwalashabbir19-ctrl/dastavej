@@ -7,13 +7,16 @@
 <meta name="description" content="QR generator, PDF editor, scanner, signer and reader in one.">
 <meta name="theme-color" content="#0b3d2e">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="pdf-studio.css">
 </head>
 <body>
 <header class="topbar">
-  <img class="brand-logo" src="icons/logo.png" alt="Dastavej logo">
+  <img class="brand-logo" src="logo.svg" alt="" width="64" height="64"
+       onerror="if(this.dataset.fbk){this.style.display='none'}else{this.dataset.fbk=1;this.src='icons/logo.png'}">
   <div class="brand-text">
     <div class="brand-name">Dastavej</div>
     <div class="brand-sub">QR Generator &amp; PDF</div>
@@ -26,19 +29,24 @@
 
 <div class="layout">
   <nav class="sidebar" aria-label="Main">
-    <button class="nav-item active" data-screen="generator" data-i18n="qrgen" type="button">QR Generator</button>
-    <button class="nav-item" data-screen="scan" data-i18n="qrscan" type="button">Scan QR / Barcode</button>
-    <button class="nav-item" data-screen="pdf" data-i18n="tools" type="button">PDF Tools</button>
-    <button class="nav-item" data-screen="cloud" data-i18n="cloud" type="button">Cloud Storage</button>
-    <button class="nav-item" data-screen="backup" data-i18n="settings" type="button">Backup &amp; Settings</button>
-    <p class="side-note">Same QR kinds, same Google Drive storage and same backup
+    <button class="nav-item active" data-screen="generator" type="button"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Create QR</span></button>
+    <button class="nav-item" data-screen="scan" type="button"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Scan QR/Barcode</span></button>
+    <button class="nav-item" data-screen="create" type="button"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">PDF Create</span></button>
+    <button class="nav-item" data-screen="edit" type="button"><span class="nav-icon" aria-hidden="true">✎</span><span class="nav-label">PDF Edit</span></button>
+    <button class="nav-item" data-screen="scanner" type="button"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label" data-i18n="scanner">Document Scanner</span></button>
+    <button class="nav-item" data-screen="sign" type="button"><span class="nav-icon" aria-hidden="true">∿</span><span class="nav-label">E-Signature</span></button>
+    <button class="nav-item" data-screen="reader" type="button"><span class="nav-icon" aria-hidden="true">☰</span><span class="nav-label">Reader</span></button>
+    <button class="nav-item" data-screen="tools" type="button"><span class="nav-icon" aria-hidden="true">✚</span><span class="nav-label">PDF Tools</span></button>
+    <button class="nav-item" data-screen="cloud" type="button"><span class="nav-icon" aria-hidden="true">☁︎</span><span class="nav-label" data-i18n="cloud">My Google Drive</span></button>
+    <button class="nav-item" data-screen="backup" type="button"><span class="nav-icon" aria-hidden="true">⚙︎</span><span class="nav-label" data-i18n="settings">Settings</span></button>
+    <p class="side-note">Same QR kinds, PDF studio, Google Drive storage and backup
       file as the Dastavej phone app. Works offline after install.</p>
   </nav>
 
   <main class="content">
     <!-- ============ QR GENERATOR ============ -->
     <section id="screen-generator" class="screen active">
-      <h1 data-i18n="qrgen">QR Generator</h1>
+      <h1>Create QR</h1>
       <p class="lede">Choose what kind of QR code to make. Each kind asks
         its own details, and the code updates live as you type.</p>
       <div id="kindGrid" class="kind-grid" role="listbox" aria-label="QR kinds"></div>
@@ -84,7 +92,7 @@
 
     <!-- ============ SCAN ============ -->
     <section id="screen-scan" class="screen">
-      <h1 data-i18n="qrscan">Scan QR / Barcode</h1>
+      <h1>Scan QR/Barcode</h1>
       <p class="lede">Scan with the webcam, or choose a photo or screenshot
         of a code. The result shows the details with the right action tabs.</p>
       <div class="card">
@@ -109,12 +117,52 @@
       </div>
     </section>
 
+    <!-- ============ PDF CREATE ============ -->
+    <section id="screen-create" class="screen">
+      <h1>PDF Create</h1>
+      <p class="lede">Create a new PDF from templates, text, images or
+        blank pages, ready to save, print or share.</p>
+      <div class="studio-mount" data-studio="create"></div>
+    </section>
+
+    <!-- ============ PDF EDIT ============ -->
+    <section id="screen-edit" class="screen">
+      <h1>PDF Edit</h1>
+      <p class="lede">Edit PDF text and images, add notes and highlights,
+        fill forms and arrange pages.</p>
+      <div class="studio-mount" data-studio="edit"></div>
+    </section>
+
+    <!-- ============ DOCUMENT SCANNER ============ -->
+    <section id="screen-scanner" class="screen">
+      <h1 data-i18n="scanner">Document Scanner</h1>
+      <p class="lede">Scan paper documents with the webcam or from images,
+        clean them up and save them as a PDF.</p>
+      <div class="studio-mount" data-studio="scanner"></div>
+    </section>
+
+    <!-- ============ E-SIGNATURE ============ -->
+    <section id="screen-sign" class="screen">
+      <h1>E-Signature</h1>
+      <p class="lede">Draw, type or upload your signature and place it on
+        any PDF page, with initials and date stamps.</p>
+      <div class="studio-mount" data-studio="sign"></div>
+    </section>
+
+    <!-- ============ READER ============ -->
+    <section id="screen-reader" class="screen">
+      <h1>Reader</h1>
+      <p class="lede">Read PDFs comfortably with page navigation, zoom,
+        search, reading modes and read aloud.</p>
+      <div class="studio-mount" data-studio="reader"></div>
+    </section>
+
     <!-- ============ PDF TOOLS ============ -->
-    <section id="screen-pdf" class="screen">
-      <h1 data-i18n="tools">PDF Tools</h1>
-      <p class="lede">Open and view a PDF, merge, split, add watermark or
-        page numbers, and compress. Everything happens on this computer;
-        files are not uploaded anywhere.</p>
+    <section id="screen-tools" class="screen">
+      <h1>PDF Tools</h1>
+      <p class="lede">Merge, split, add watermark or page numbers,
+        compress, protect, compare and batch-process PDFs. Everything
+        happens on this computer; files are not uploaded anywhere.</p>
       <div class="card">
         <h2>Open and View</h2>
         <label class="btn file-btn">Choose PDF to View
@@ -152,11 +200,10 @@
           <button id="compressBtn" class="btn" type="button" disabled>Compress and Download</button>
         </div>
         <p class="muted">Compress rewrites the PDF efficiently; image-heavy
-          PDFs may shrink less. Full text editing, signing and document
-          scanning are in the phone app today; PC provisions for them are
-          kept open (see PROVISIONS.md in the app folder).</p>
+          PDFs may shrink less.</p>
         <p id="pdfStatus" class="muted" role="status"></p>
       </div>
+      <div class="studio-mount" data-studio="tools"></div>
     </section>
 
     <!-- ============ CLOUD ============ -->
@@ -263,5 +310,6 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+<script src="pdf-studio.js"></script>
 </body>
 </html>
