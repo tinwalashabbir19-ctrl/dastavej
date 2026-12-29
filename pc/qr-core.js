@@ -761,11 +761,137 @@
     } catch (e) { return null; }
   }
 
+
+
+  /* Route markers: S green, stops 1..9 own colours, F red. Same order
+   * and colours as Android. Maps pins themselves are Google's. */
+  var ROUTE_PIN_COLORS = ['#1B8A4B','#1565C0','#6A1B9A','#EF6C00',
+    '#00838F','#AD1457','#4527A0','#2E7D32','#C62828','#283593','#D32F2F'];
+  var ROUTE_PINS_NOTE = 'Markers S, 1, 2 ... F show the exact order. '
+    + 'Inside Google Maps the pins are Google\'s own; follow S to F '
+    + 'in this order.';
+  function routeMarkers(places) {
+    var total = places.length;
+    return places.map(function (place, i) {
+      var label = i === 0 ? 'S' : (i === total - 1 ? 'F' : String(i));
+      var role = i === 0 ? 'Start'
+        : (i === total - 1 ? 'Final place' : 'Stop ' + i);
+      var color = i === 0 ? ROUTE_PIN_COLORS[0]
+        : (i === total - 1 ? ROUTE_PIN_COLORS[10]
+          : ROUTE_PIN_COLORS[Math.min(9, i)]);
+      return { label: label, role: role, color: color, place: place };
+    });
+  }
+  function routePlacesFromValues(values) {
+    var places = [];
+    if (values[1] && String(values[1]).trim()) places.push(String(values[1]).trim());
+    for (var i = 2; i <= 10; i++)
+      if (values[i] && String(values[i]).trim()) places.push(String(values[i]).trim());
+    if (values[11] && String(values[11]).trim()) places.push(String(values[11]).trim());
+    return places;
+  }
+
+  /* Gallery-image decode ladder (same class fix as Android GalleryDecode):
+   * raw RGBA transforms, pure and node-testable. decodeFn(data,w,h)
+   * returns payload string or null (jsQR in browser/tests). */
+  function imgScale(img, maxDim) {
+    var w = img.width, h = img.height, m = Math.max(w, h);
+    if (m <= maxDim) return img;
+    var s = maxDim / m, nw = Math.max(1, Math.round(w * s)),
+        nh = Math.max(1, Math.round(h * s));
+    var out = new Uint8ClampedArray(nw * nh * 4);
+    for (var y = 0; y < nh; y++) for (var x = 0; x < nw; x++) {
+      var sx = Math.min(w - 1, Math.floor((x + 0.5) / s));
+      var sy = Math.min(h - 1, Math.floor((y + 0.5) / s));
+      var si = (sy * w + sx) * 4, di = (y * nw + x) * 4;
+      out[di] = img.data[si]; out[di+1] = img.data[si+1];
+      out[di+2] = img.data[si+2]; out[di+3] = 255;
+    }
+    return { data: out, width: nw, height: nh };
+  }
+  function imgRotate(img, deg) {
+    var w = img.width, h = img.height;
+    var nw = deg === 180 ? w : h, nh = deg === 180 ? h : w;
+    var out = new Uint8ClampedArray(nw * nh * 4);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var dx, dy;
+      if (deg === 90) { dx = h - 1 - y; dy = x; }
+      else if (deg === 270) { dx = y; dy = w - 1 - x; }
+      else { dx = w - 1 - x; dy = h - 1 - y; }
+      var si = (y * w + x) * 4, di = (dy * nw + dx) * 4;
+      out[di] = img.data[si]; out[di+1] = img.data[si+1];
+      out[di+2] = img.data[si+2]; out[di+3] = 255;
+    }
+    return { data: out, width: nw, height: nh };
+  }
+  function imgCrop(img, fx, fy, fw, fh) {
+    var w = img.width, h = img.height;
+    var x0 = Math.floor(w * fx), y0 = Math.floor(h * fy);
+    var cw = Math.max(1, Math.min(w - x0, Math.round(w * fw)));
+    var ch = Math.max(1, Math.min(h - y0, Math.round(h * fh)));
+    var out = new Uint8ClampedArray(cw * ch * 4);
+    for (var y = 0; y < ch; y++) {
+      var si = ((y0 + y) * w + x0) * 4;
+      out.set(img.data.subarray(si, si + cw * 4), y * cw * 4);
+    }
+    return { data: out, width: cw, height: ch };
+  }
+  function imgContrast(img) {
+    var d = img.data, lo = 255, hi = 0, i, l;
+    var lum = new Float32Array(img.width * img.height);
+    for (i = 0; i < lum.length; i++) {
+      l = d[i*4] * 0.299 + d[i*4+1] * 0.587 + d[i*4+2] * 0.114;
+      lum[i] = l; if (l < lo) lo = l; if (l > hi) hi = l;
+    }
+    var range = Math.max(1, hi - lo);
+    var out = new Uint8ClampedArray(d.length);
+    for (i = 0; i < lum.length; i++) {
+      var v = Math.max(0, Math.min(255, (lum[i] - lo) * 255 / range));
+      out[i*4] = v; out[i*4+1] = v; out[i*4+2] = v; out[i*4+3] = 255;
+    }
+    return { data: out, width: img.width, height: img.height };
+  }
+  function galleryDecode(img, decodeFn) {
+    if (!img || img.width < 40 || img.height < 40) return null;
+    function attempt(im) {
+      if (im.width < 40 || im.height < 40) return null;
+      try { return decodeFn(im.data, im.width, im.height) || null; }
+      catch (e) { return null; }
+    }
+    var caps = [2400, 1600, 1024, 640], scaled = [], i, hit;
+    for (i = 0; i < caps.length; i++) {
+      scaled.push(imgScale(img, caps[i]));
+      hit = attempt(scaled[i]); if (hit) return hit;
+    }
+    var base = scaled[1], small = scaled[2];
+    var degs = [90, 270, 180];
+    for (i = 0; i < degs.length; i++) {
+      hit = attempt(imgRotate(base, degs[i])); if (hit) return hit;
+    }
+    hit = attempt(imgContrast(base)); if (hit) return hit;
+    hit = attempt(imgContrast(small)); if (hit) return hit;
+    var crops = [[0.125,0.125,0.75,0.75],[0.225,0.225,0.55,0.55],
+      [0.325,0.325,0.35,0.35],[0,0,0.62,0.62],[0.38,0,0.62,0.62],
+      [0,0.38,0.62,0.62],[0.38,0.38,0.62,0.62],[0.19,0,0.62,1],[0,0.19,1,0.62]];
+    for (i = 0; i < crops.length; i++) {
+      var c = crops[i];
+      hit = attempt(imgCrop(base, c[0], c[1], c[2], c[3])); if (hit) return hit;
+    }
+    var cc = imgCrop(base, 0.125, 0.125, 0.75, 0.75);
+    hit = attempt(imgRotate(cc, 90)); if (hit) return hit;
+    hit = attempt(imgRotate(cc, 270)); if (hit) return hit;
+    return null;
+  }
+
   return { TYPES: TYPES, TYPE_LABELS: TYPE_LABELS, TYPE_DESCS: TYPE_DESCS,
     FIELDS: FIELDS, MAX_CONTENT: MAX_CONTENT, build: build, label: label,
     formatName: formatName, parseScan: parseScan, scanActions: scanActions,
     serializeHistory: serializeHistory, parseHistory: parseHistory,
     addHistory: addHistory, BACKUP_DATA_NAME: BACKUP_DATA_NAME,
     makeBackupData: makeBackupData, parseBackupData: parseBackupData, routeModeLabel: routeModeLabel,
-    digits: digits };
+    digits: digits, galleryDecode: galleryDecode,
+    imgScale: imgScale, imgRotate: imgRotate, imgCrop: imgCrop,
+    imgContrast: imgContrast, routeMarkers: routeMarkers,
+    routePlacesFromValues: routePlacesFromValues,
+    ROUTE_PINS_NOTE: ROUTE_PINS_NOTE };
 });

@@ -291,3 +291,23 @@ html[data-theme="dark"] .field textarea::placeholder { color: #5a7a68; }
   .topbar, .sidebar, .btn-grid, .kind-grid, #historyList { display: none !important; }
   .content { padding: 0; }
 }
+
+/* Route markers S, 1, 2 ... F */
+.route-markers { margin: 8px 0; }
+.route-row { display: flex; align-items: center; gap: 12px; }
+.route-pin { width: 38px; height: 38px; min-width: 38px; border-radius: 50%;
+  color: #fff; font-weight: 700; font-size: 16px; display: flex;
+  align-items: center; justify-content: center; border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.route-role { font-size: 12.5px; font-weight: 700; }
+.route-place { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.route-line { width: 4px; height: 16px; margin: 2px 0 2px 17px;
+  border-radius: 2px; }
+.route-zoom { overflow: hidden; border-radius: 14px; touch-action: none;
+  max-height: 380px; padding: 10px 12px; cursor: grab;
+  background: linear-gradient(180deg, rgba(159,232,192,.25), rgba(159,232,192,.08));
+  border: 1px solid rgba(127,200,164,.6); }
+.route-zoom-inner { transform-origin: 0 0; }
+.route-zoom-bar { display: flex; gap: 8px; align-items: center;
+  flex-wrap: wrap; margin: 8px 0; }
+.route-place { word-break: normal; overflow-wrap: anywhere; }

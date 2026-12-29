@@ -289,6 +289,203 @@
   }
   /* Route Map: mode, start, up to 9 stops, final place.
    * Values: [mode, start, stop1..9, final] - same as Android. */
+
+  /* Numbered coloured route markers S, 1, 2 ... F (same as Android). */
+  function routeMarkerList(places) {
+    var box = document.createElement('div');
+    box.className = 'route-markers';
+    Core.routeMarkers(places).forEach(function (m, i, all) {
+      var row = document.createElement('div'); row.className = 'route-row';
+      var pin = document.createElement('span'); pin.className = 'route-pin';
+      pin.style.background = m.color; pin.textContent = m.label;
+      var texts = document.createElement('div');
+      var role = document.createElement('div'); role.className = 'route-role';
+      role.style.color = m.color; role.textContent = m.role;
+      var place = document.createElement('div');
+      place.className = 'route-place'; place.textContent = m.place;
+      texts.appendChild(role); texts.appendChild(place);
+      row.appendChild(pin); row.appendChild(texts);
+      box.appendChild(row);
+      if (i < all.length - 1) {
+        var line = document.createElement('div');
+        line.className = 'route-line'; line.style.background = m.color;
+        box.appendChild(line);
+      }
+    });
+    return box;
+  }
+
+  /* Pinch-zoomable route preview: place names beside pins stay readable,
+   * whole words wrap, never truncated. Pinch / Ctrl+wheel / buttons zoom,
+   * drag pans, double-click resets. */
+  function routeZoomPreview(places) {
+    var view = document.createElement('div'); view.className = 'route-zoom';
+    var inner = document.createElement('div'); inner.className = 'route-zoom-inner';
+    inner.appendChild(routeMarkerList(places));
+    view.appendChild(inner);
+    var bar = document.createElement('div'); bar.className = 'route-zoom-bar';
+    var scale = 1, tx = 0, ty = 0;
+    function apply() {
+      inner.style.transform = 'translate(' + tx + 'px,' + ty + 'px) '
+        + 'scale(' + scale + ')';
+    }
+    function zoomBy(f, cx, cy) {
+      var ns = Math.max(1, Math.min(4, scale * f));
+      if (cx != null) {
+        tx = cx - (cx - tx) * ns / scale;
+        ty = cy - (cy - ty) * ns / scale;
+      }
+      scale = ns;
+      if (scale === 1) { tx = 0; ty = 0; }
+      apply();
+    }
+    [['Zoom In', 1.3], ['Zoom Out', 1 / 1.3], ['Reset Zoom', 0]]
+      .forEach(function (cfg) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn'; b.textContent = cfg[0];
+        b.addEventListener('click', function () {
+          if (cfg[1] === 0) { scale = 1; tx = 0; ty = 0; apply(); }
+          else zoomBy(cfg[1], view.clientWidth / 2, view.clientHeight / 2);
+        });
+        bar.appendChild(b);
+      });
+    var hint = document.createElement('span'); hint.className = 'muted';
+    hint.textContent = 'Pinch to zoom, drag to move';
+    bar.appendChild(hint);
+    var pointers = {}, lastDist = 0, lastX = 0, lastY = 0;
+    view.addEventListener('pointerdown', function (e) {
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      lastX = e.clientX; lastY = e.clientY;
+      view.setPointerCapture(e.pointerId);
+    });
+    view.addEventListener('pointermove', function (e) {
+      if (!pointers[e.pointerId]) return;
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var pts = Object.values(pointers);
+      if (pts.length === 2) {
+        var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        var rect = view.getBoundingClientRect();
+        if (lastDist) zoomBy(d / lastDist,
+          (pts[0].x + pts[1].x) / 2 - rect.left,
+          (pts[0].y + pts[1].y) / 2 - rect.top);
+        lastDist = d;
+      } else if (pts.length === 1 && scale > 1) {
+        tx += e.clientX - lastX; ty += e.clientY - lastY; apply();
+      }
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    function endPointer(e) {
+      delete pointers[e.pointerId]; lastDist = 0;
+    }
+    view.addEventListener('pointerup', endPointer);
+    view.addEventListener('pointercancel', endPointer);
+    view.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      var rect = view.getBoundingClientRect();
+      zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15,
+        e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+    view.addEventListener('dblclick', function () {
+      scale = 1; tx = 0; ty = 0; apply();
+    });
+    var wrap = document.createElement('div');
+    wrap.appendChild(view); wrap.appendChild(bar);
+    return wrap;
+  }
+
+  function refreshRoutePreview() {
+    var box = $('routePreview');
+    if (!box) return;
+    box.innerHTML = '';
+    var places = Core.routePlacesFromValues(readValues());
+    if (places.length < 2) {
+      var p = document.createElement('p'); p.className = 'muted';
+      p.textContent = 'Type start and final place. Numbered markers '
+        + 'S, 1, 2 ... F will appear here in order.';
+      box.appendChild(p);
+      return;
+    }
+    box.appendChild(routeZoomPreview(places));
+    box.appendChild(routeMarkerList(places));
+  }
+  function routeCardCanvas() {
+    var places = Core.routePlacesFromValues(readValues());
+    var markers = Core.routeMarkers(places);
+    var w = 1080, rowH = 150, h = 300 + places.length * rowH + 640;
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#F5EFE0'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0B3D2E'; ctx.font = 'bold 54px sans-serif';
+    ctx.fillText('Dastavej Route Map', 60, 100);
+    ctx.fillStyle = '#4A6B5D'; ctx.font = '34px sans-serif';
+    ctx.fillText('Travel: ' + Core.routeModeLabel(readValues()[0])
+      + '   Follow S to F in order', 60, 160);
+    var y = 250;
+    markers.forEach(function (m, i) {
+      var cy = y + 55;
+      if (i < markers.length - 1) {
+        ctx.strokeStyle = m.color; ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(115, cy + 58);
+        ctx.lineTo(115, cy + rowH - 58); ctx.stroke();
+      }
+      ctx.fillStyle = m.color;
+      ctx.beginPath(); ctx.arc(115, cy, 55, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 52px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(m.label, 115, cy + 19);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = m.color; ctx.font = 'bold 32px sans-serif';
+      ctx.fillText(m.role, 210, cy - 8);
+      ctx.fillStyle = '#14231C'; ctx.font = 'bold 44px sans-serif';
+      var words = m.place.split(' '), line = '', ly = cy + 42;
+      words.forEach(function (word) {
+        if (ctx.measureText(line + ' ' + word).width > w - 270 && line) {
+          if (ly <= cy + 95) ctx.fillText(line, 210, ly);
+          ly += 50; line = word;
+        } else line = line ? line + ' ' + word : word;
+      });
+      if (line && ly <= cy + 95) ctx.fillText(line, 210, ly);
+      y += rowH;
+    });
+    var qr = $('qrCanvas');
+    if (qr && currentContent) ctx.drawImage(qr, 60, y + 20, 440, 440);
+    ctx.fillStyle = '#0B3D2E'; ctx.font = 'bold 38px sans-serif';
+    ctx.fillText('Scan to open route', 540, y + 120);
+    ctx.fillText('in Google Maps', 540, y + 175);
+    ctx.fillStyle = '#4A6B5D'; ctx.font = '31px sans-serif';
+    var noteWords = Core.ROUTE_PINS_NOTE.split(' '), nline = '', ny = y + 245;
+    noteWords.forEach(function (word) {
+      if (ctx.measureText(nline + ' ' + word).width > 480 && nline) {
+        ctx.fillText(nline, 540, ny); ny += 42; nline = word;
+      } else nline = nline ? nline + ' ' + word : word;
+    });
+    if (nline) ctx.fillText(nline, 540, ny);
+    return c;
+  }
+  function saveRouteCard(asPdf) {
+    if (!currentContent) { toast('Fill the details first.'); return; }
+    if (Core.routePlacesFromValues(readValues()).length < 2) {
+      toast('Type start and final place first.'); return;
+    }
+    routeCardCanvas().toBlob(function (blob) {
+      if (!asPdf) {
+        download(blob, 'Dastavej-Route-Card.png');
+        recordHistory(); toast('Route Card image downloaded.');
+        return;
+      }
+      blob.arrayBuffer().then(function (buf) {
+        return makeQrPdf(buf, currentContent);
+      }).then(function (pdfBytes) {
+        download(new Blob([pdfBytes], { type: 'application/pdf' }),
+          'Dastavej-Route-Card.pdf');
+        recordHistory(); toast('Route Card PDF downloaded.');
+      }).catch(function () { toast('Could not make the PDF. Try image.'); });
+    }, 'image/png');
+  }
+
   function buildRouteForm(form) {
     var saved = fieldValues.route || [];
     if (routeStops < 0) {
@@ -374,6 +571,21 @@
     note.textContent = 'Each place can be a name or address, or map numbers '
       + 'like 19.0760,72.8777. Scanning opens the full route in Maps.';
     form.appendChild(note);
+    var prevLab = document.createElement('p');
+    prevLab.innerHTML = '<b>Route markers preview</b>';
+    form.appendChild(prevLab);
+    var prev = document.createElement('div'); prev.id = 'routePreview';
+    form.appendChild(prev);
+    var pinsNote = document.createElement('p'); pinsNote.className = 'muted';
+    pinsNote.textContent = Core.ROUTE_PINS_NOTE;
+    form.appendChild(pinsNote);
+    routeButton(form, 'Save Route Card Image', true, function () {
+      saveRouteCard(false);
+    });
+    routeButton(form, 'Save Route Card PDF', false, function () {
+      saveRouteCard(true);
+    });
+    refreshRoutePreview();
   }
 
   function readValues() {
@@ -402,6 +614,7 @@
 
   function updatePreview() {
     var values = readValues();
+    if (currentType === 'route') refreshRoutePreview();
     var res = Core.build(currentType, values);
     var errBox = $('formError');
     var canvas = $('qrCanvas'), svg = $('barcodeSvg'), empty = $('previewEmpty');
@@ -604,6 +817,22 @@
       row.appendChild(document.createTextNode(info.details[k]));
       box.appendChild(row);
     });
+    if (info.kind === 'route') {
+      var places = [];
+      if (info.routeStart) places.push(info.routeStart);
+      (info.routeStops || []).forEach(function (st) { places.push(st); });
+      if (info.routeFinal) places.push(info.routeFinal);
+      if (places.length >= 2) {
+        var head = document.createElement('div');
+        head.innerHTML = '<b>Route markers in order</b>';
+        box.appendChild(head);
+        box.appendChild(routeZoomPreview(places));
+        box.appendChild(routeMarkerList(places));
+        var rn = document.createElement('p'); rn.className = 'muted';
+        rn.textContent = Core.ROUTE_PINS_NOTE;
+        box.appendChild(rn);
+      }
+    }
     var actions = $('scanActions'); actions.innerHTML = '';
     Core.scanActions(info).forEach(function (action, i) {
       var btn = document.createElement('button');
@@ -721,19 +950,44 @@
       URL.revokeObjectURL(img.src);
       var found = false;
       try {
-        found = decodeImageData(ctx.getImageData(0, 0, c.width, c.height));
+        // Full gallery ladder: scales, rotations, contrast, centre crops
+        // (jsQR attemptBoth covers inverted codes).
+        var payload = window.DastavejCore.galleryDecode(
+          ctx.getImageData(0, 0, c.width, c.height),
+          function (data, w, h) {
+            var code = window.jsQR(data, w, h,
+              { inversionAttempts: 'attemptBoth' });
+            return code && code.data ? code.data : null;
+          });
+        if (payload) { showScanResult('QR_CODE', payload); found = true; }
       } catch (e) { found = false; }
       if (found) return;
       if ('BarcodeDetector' in window) {
-        new window.BarcodeDetector().detect(c).then(function (codes) {
-          if (codes.length)
-            showScanResult(String(codes[0].format || 'barcode')
-              .toUpperCase().replace(/-/g, '_'), codes[0].rawValue);
-          else $('scanStatus').textContent =
-            'No QR code or barcode found in that image. Try a clearer photo.';
-        }).catch(function () {
-          $('scanStatus').textContent = 'No code found in that image.';
+        var det = new window.BarcodeDetector();
+        var variants = [c];
+        [90, 270].forEach(function (deg) {
+          var rc = document.createElement('canvas');
+          rc.width = c.height; rc.height = c.width;
+          var rctx = rc.getContext('2d');
+          rctx.translate(rc.width / 2, rc.height / 2);
+          rctx.rotate(deg * Math.PI / 180);
+          rctx.drawImage(c, -c.width / 2, -c.height / 2);
+          variants.push(rc);
         });
+        (function tryVariant(i) {
+          if (i >= variants.length) {
+            $('scanStatus').textContent =
+              'No QR code or barcode found in that image. '
+              + 'Try cropping closer to the code.';
+            return;
+          }
+          det.detect(variants[i]).then(function (codes) {
+            if (codes.length)
+              showScanResult(String(codes[0].format || 'barcode')
+                .toUpperCase().replace(/-/g, '_'), codes[0].rawValue);
+            else tryVariant(i + 1);
+          }).catch(function () { tryVariant(i + 1); });
+        })(0);
       } else {
         $('scanStatus').textContent =
           'No QR code found in that image. Barcode photo scanning needs '
