@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dastavej QR Generator &amp; PDF</title>
+<meta name="description" content="QR generator, PDF editor, scanner, signer and reader in one.">
+<meta name="theme-color" content="#0b3d2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <img class="brand-logo" src="icons/logo.png" alt="Dastavej logo">
+  <div class="brand-text">
+    <div class="brand-name">Dastavej</div>
+    <div class="brand-sub">QR Generator &amp; PDF</div>
+  </div>
+  <div class="topbar-actions">
+    <button id="installBtn" class="btn btn-ghost hidden" type="button">Install App</button>
+    <button id="themeBtn" class="btn btn-ghost" type="button" aria-label="Change theme">Dark</button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="Main">
+    <button class="nav-item active" data-screen="generator" data-i18n="qrgen" type="button">QR Generator</button>
+    <button class="nav-item" data-screen="scan" data-i18n="qrscan" type="button">Scan QR / Barcode</button>
+    <button class="nav-item" data-screen="pdf" data-i18n="tools" type="button">PDF Tools</button>
+    <button class="nav-item" data-screen="cloud" data-i18n="cloud" type="button">Cloud Storage</button>
+    <button class="nav-item" data-screen="backup" data-i18n="settings" type="button">Backup &amp; Settings</button>
+    <p class="side-note">Same QR kinds, same Google Drive storage and same backup
+      file as the Dastavej phone app. Works offline after install.</p>
+  </nav>
+
+  <main class="content">
+    <!-- ============ QR GENERATOR ============ -->
+    <section id="screen-generator" class="screen active">
+      <h1 data-i18n="qrgen">QR Generator</h1>
+      <p class="lede">Choose what kind of QR code to make. Each kind asks
+        its own details, and the code updates live as you type.</p>
+      <div id="kindGrid" class="kind-grid" role="listbox" aria-label="QR kinds"></div>
+
+      <div class="gen-layout">
+        <div class="card">
+          <h2 id="formTitle">Phone Contact</h2>
+          <p id="formDesc" class="muted"></p>
+          <form id="qrForm" autocomplete="off"></form>
+          <p id="formError" class="error" role="alert"></p>
+        </div>
+        <div class="card preview-card">
+          <h2>Preview</h2>
+          <div class="preview-box">
+            <canvas id="qrCanvas" width="320" height="320"></canvas>
+            <svg id="barcodeSvg" class="hidden" role="img" aria-label="Barcode preview"></svg>
+            <p id="previewEmpty" class="muted">Fill the details and your code appears here.</p>
+          </div>
+          <div class="row wrap" id="colorRow" aria-label="QR colours">
+            <button type="button" class="chip active" data-color="0">Bottle on Cream</button>
+            <button type="button" class="chip" data-color="1">Black on White</button>
+            <button type="button" class="chip" data-color="2">Mint on Bottle</button>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="logoToggle"> Nib logo in centre
+          </label>
+          <div class="btn-grid">
+            <button id="dlPng" class="btn btn-primary" type="button">Download PNG</button>
+            <button id="dlPdf" class="btn" type="button">Download PDF</button>
+            <button id="printQr" class="btn" type="button">Print</button>
+            <button id="copyQr" class="btn" type="button">Copy Text</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>History</h2>
+        <p class="muted">Saved on this computer. The same history travels
+          in your backup file to the phone app.</p>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- ============ SCAN ============ -->
+    <section id="screen-scan" class="screen">
+      <h1 data-i18n="qrscan">Scan QR / Barcode</h1>
+      <p class="lede">Scan with the webcam, or choose a photo or screenshot
+        of a code. The result shows the details with the right action tabs.</p>
+      <div class="card">
+        <div class="btn-grid">
+          <button id="camStart" class="btn btn-primary" type="button">Start Webcam Scan</button>
+          <button id="camStop" class="btn hidden" type="button">Stop Webcam</button>
+          <label class="btn file-btn">Scan from Image
+            <input id="scanFile" type="file" accept="image/*" hidden>
+          </label>
+        </div>
+        <video id="camVideo" class="cam hidden" autoplay playsinline muted></video>
+        <p id="scanStatus" class="muted" role="status"></p>
+      </div>
+      <div id="scanResult" class="card hidden">
+        <h2 id="scanHeading">QR Code scanned</h2>
+        <div id="scanDetails" class="details"></div>
+        <div id="scanActions" class="btn-grid"></div>
+        <div class="btn-grid">
+          <button id="scanSavePdf" class="btn" type="button">Save Result as PDF</button>
+          <button id="scanAgain" class="btn" type="button">Scan Again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PDF TOOLS ============ -->
+    <section id="screen-pdf" class="screen">
+      <h1 data-i18n="tools">PDF Tools</h1>
+      <p class="lede">Open and view a PDF, merge, split, add watermark or
+        page numbers, and compress. Everything happens on this computer;
+        files are not uploaded anywhere.</p>
+      <div class="card">
+        <h2>Open and View</h2>
+        <label class="btn file-btn">Choose PDF to View
+          <input id="viewFile" type="file" accept="application/pdf" hidden>
+        </label>
+        <p id="viewInfo" class="muted"></p>
+        <iframe id="pdfViewer" class="pdf-viewer hidden" title="PDF viewer"></iframe>
+      </div>
+      <div class="card">
+        <h2>Merge PDFs</h2>
+        <label class="btn file-btn">Choose PDFs (2 or more)
+          <input id="mergeFiles" type="file" accept="application/pdf" multiple hidden>
+        </label>
+        <p id="mergeInfo" class="muted"></p>
+        <button id="mergeBtn" class="btn btn-primary" type="button" disabled>Merge and Download</button>
+      </div>
+      <div class="card">
+        <h2>Split, Watermark, Page Numbers, Compress</h2>
+        <label class="btn file-btn">Choose PDF
+          <input id="toolFile" type="file" accept="application/pdf" hidden>
+        </label>
+        <p id="toolInfo" class="muted"></p>
+        <div class="field">
+          <label for="splitRange">Pages to keep (for Split), e.g. 1-3,5</label>
+          <input id="splitRange" type="text" placeholder="Leave empty for all pages">
+        </div>
+        <div class="field">
+          <label for="watermarkText">Watermark text</label>
+          <input id="watermarkText" type="text" placeholder="e.g. Dastavej">
+        </div>
+        <div class="btn-grid">
+          <button id="splitBtn" class="btn" type="button" disabled>Split and Download</button>
+          <button id="watermarkBtn" class="btn" type="button" disabled>Add Watermark</button>
+          <button id="pageNumBtn" class="btn" type="button" disabled>Add Page Numbers</button>
+          <button id="compressBtn" class="btn" type="button" disabled>Compress and Download</button>
+        </div>
+        <p class="muted">Compress rewrites the PDF efficiently; image-heavy
+          PDFs may shrink less. Full text editing, signing and document
+          scanning are in the phone app today; PC provisions for them are
+          kept open (see PROVISIONS.md in the app folder).</p>
+        <p id="pdfStatus" class="muted" role="status"></p>
+      </div>
+    </section>
+
+    <!-- ============ CLOUD ============ -->
+    <section id="screen-cloud" class="screen">
+      <h1 data-i18n="cloud">My Google Drive</h1>
+      <div class="card">
+        <h2 data-i18n="cloud_title">Your PDFs in your own Google Drive.</h2>
+        <p>Your PDFs go to <strong>your own Google Drive</strong>, in your
+          own account. Your storage, your control. Nothing is stored on
+          anyone else's account.</p>
+        <p class="muted">Tap Connect My Drive and choose your email from
+          the Google account list. The default account is never
+          connected without your choice. No password is typed in this app. Files are locked
+          (encrypted) on this computer before they go up, so only you can
+          read them. Dastavej sees only its own private folder, never your
+          other Drive files. No Google account? Create one free at
+          accounts.google.com, it gives 15 GB of Drive storage, then come
+          back and connect.</p>
+        <div id="cloudState"></div>
+        <button id="connectCloud" class="btn btn-primary btn-big" type="button"><span data-i18n="connect">Connect My Drive</span></button>
+        <button id="changeCloud" class="btn hidden" type="button">Change account</button>
+        <button id="disconnectCloud" class="btn hidden" type="button">Disconnect</button>
+        <div id="uploadDriveWrap" class="field hidden">
+          <label for="driveUpload">Upload a PDF to my Drive (encrypted)</label>
+          <input id="driveUpload" type="file" accept="application/pdf">
+        </div>
+        <div id="driveFiles"></div>
+        <div class="field">
+          <label for="recoveryInput" data-i18n="cloud_recovery">I have a recovery key</label>
+          <textarea id="recoveryInput" rows="3"
+            placeholder="Paste the recovery key from your phone"></textarea>
+        </div>
+        <button id="recoverCloud" class="btn" type="button">Save Recovery Key</button>
+        <button id="showRecoveryKey" class="btn" type="button">Show My Recovery Key</button>
+        <p id="cloudStatus" class="muted" role="status"></p>
+      </div>
+      <div class="card">
+        <h2>How it works</h2>
+        <ol>
+          <li>Tap Connect My Drive and choose your email from the account list. Your choice, your own storage.</li>
+          <li>PDFs sync between phone and PC through your Drive. No internet? They wait and sync later.</li>
+          <li>New phone or PC? Connect the same Google account and enter your recovery key.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ BACKUP ============ -->
+    <section id="screen-backup" class="screen">
+      <h1>Backup &amp; Settings</h1>
+      <div class="card">
+        <h2>Encrypted Backup (.dastavej)</h2>
+        <p>The same backup file as the phone app. Export here, restore on
+          the phone; export on the phone, restore here. QR history,
+          settings and any PDFs you add travel together, locked with
+          your PIN.</p>
+        <div class="field">
+          <label for="backupPin">Backup PIN (at least 4 characters)</label>
+          <input id="backupPin" type="password" autocomplete="new-password">
+        </div>
+        <label class="btn file-btn">Add PDFs to Backup (optional)
+          <input id="backupPdfs" type="file" accept="application/pdf" multiple hidden>
+        </label>
+        <p id="backupPdfInfo" class="muted"></p>
+        <div class="btn-grid">
+          <button id="exportBackup" class="btn btn-primary" type="button">Export Backup</button>
+          <label class="btn file-btn">Restore Backup
+            <input id="importBackup" type="file" accept=".dastavej,application/octet-stream" hidden>
+          </label>
+        </div>
+        <p id="backupStatus" class="muted" role="status"></p>
+        <div id="restoredFiles"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="language">Language</h2>
+        <div class="field">
+          <label for="langSelect" data-i18n="language">Language</label>
+          <select id="langSelect"></select>
+        </div>
+        <p class="muted">12 languages. Urdu and Arabic read right to left.</p>
+      </div>
+      <div class="card">
+        <h2>About</h2>
+        <p><strong>Dastavej QR Generator &amp; PDF</strong> for PC,
+          version <span id="appVersion">1.0.0</span>.<br>
+          Developer: Shabbir Suleman Tinwala</p>
+        <p class="muted">QR generator, PDF tools, scanner, signer and
+          reader in one. This PC companion shares QR formats, cloud
+          Google Drive storage and backup files with the Android app.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="vendor/qrcode.min.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script src="vendor/JsBarcode.all.min.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="config.js"></script>
+<script src="qr-core.js"></script>
+<script src="drive-core.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
