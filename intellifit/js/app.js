@@ -110,7 +110,7 @@ if(window.matchMedia){ try{ matchMedia('(prefers-color-scheme: dark)').addEventL
 var audioCtx=null, introTonePlayed=false, introDone=false;
 function playIntroTone(){
  if(introTonePlayed || !S.settings.introSound) return;
- try{ if(hasBridge() && bridge('isSilent')) return; }catch(e){}
+ try{ if(window.__ifReady && hasBridge() && bridge('isSilent')) return; }catch(e){}
  try{
   audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state==='suspended'){ audioCtx.resume(); }
@@ -202,7 +202,7 @@ window.addEventListener('popstate',function(){ if(!window.IFBack()){ try{history
   haptic(12); go(main[j]);
  },{passive:true});
 })();
-function topbar(sub){ return '<div class="topbar"><img class="logo" src="logo.svg" alt="IntelliFit logo"><div><div class="brand">IntelliFit</div><div class="sub">'+esc(sub||'Quiet intelligence. Your health. Your progress. One place.')+'</div></div></div>'; }
+function topbar(sub){ return '<div class="topbar"><img class="logo" src="logo.png" alt="IntelliFit logo"><div><div class="brand">IntelliFit</div><div class="sub">'+esc(sub||'Quiet intelligence. Your health. Your progress. One place.')+'</div></div></div>'; }
 function backHead(title,sub,backTo){ return '<div class="topbar"><button type="button" class="back-btn" data-go="'+esc(backTo||'today')+'" aria-label="Back">‹</button><div><div class="brand" style="font-size:1.35rem">'+esc(title)+'</div>'+(sub?'<div class="sub">'+esc(sub)+'</div>':'')+'</div></div>'; }
 function badge(label,kind){ return '<span class="badge '+(kind||'')+'">'+esc(label)+'</span>'; }
 function ringSVG(pct,centre,sub){
@@ -243,7 +243,7 @@ var IPHONE_LINK='https://tinwalashabbir19-ctrl.github.io/dastavej/intellifit/';
 function shareApp(kind){
  if(kind==='android'){
   if(hasBridge() && bridge('shareApk')!==undefined){ toast('Choose WhatsApp or any app to send the IntelliFit Android file.'); return; }
-  shareText('IntelliFit for Android: please ask for the IntelliFit-v1.0.2.apk file, shared from inside the IntelliFit Android app (Profile, App Settings, Share IntelliFit, Share Android APK). Download the file on the Android phone, tap it, and tap Install. If the phone asks, allow installing from that app once.');
+  shareText('IntelliFit for Android: please ask for the IntelliFit-v1.0.4.apk file, shared from inside the IntelliFit Android app (Profile, App Settings, Share IntelliFit, Share Android APK). Download the file on the Android phone, tap it, and tap Install. If the phone asks, allow installing from that app once.');
   return;
  }
  shareText('IntelliFit for iPhone: open this link in Safari: '+IPHONE_LINK+' then tap Share, tap Add to Home Screen, and open IntelliFit from the Home Screen. Quiet intelligence. Your health. Your progress. One place.');
@@ -274,7 +274,7 @@ SCREENS.onboarding=function(){
  return topbar('Welcome. Let us set up your health profile.')+
  '<h1 class="screen-title">Your profile</h1><p class="screen-sub">This helps IntelliFit calculate your daily calorie, protein and water targets. You can change everything later.</p>'+
  '<div class="card"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">'+
- '<img id="obPhoto" class="avatar" alt="Your photo" src="'+(p.photo?esc(p.photo):'logo.svg')+'">'+
+ '<img id="obPhoto" class="avatar" alt="Your photo" src="'+(p.photo?esc(p.photo):'logo.png')+'">'+
  '<div style="flex:1;min-width:200px"><h3>Your photo (optional)</h3><p class="muted small">Kept only on this device.</p><div class="btn-row"><label class="btn" style="flex:1 1 130px">Choose photo<input id="obFile" type="file" accept="image/*" hidden></label><button type="button" class="btn" id="obRemovePhoto">Remove</button></div></div></div>'+
  '<label class="f" for="obName">Full name</label><input id="obName" type="text" autocomplete="name" value="'+esc(p.name||'')+'" placeholder="Your name">'+
  '<div class="grid2"><div><label class="f" for="obAge">Age (years)</label><input id="obAge" type="number" min="5" max="110" value="'+esc(p.age||'')+'"></div>'+
@@ -309,7 +309,7 @@ function obSummary(){
 BIND.onboarding=function(){
  $('obFile').addEventListener('change',function(){ var f=this.files[0]; if(!f)return;
   var r=new FileReader(); r.onload=function(){ obDraft.photo=r.result; $('obPhoto').src=r.result; }; r.readAsDataURL(f); });
- $('obRemovePhoto').onclick=function(){ obDraft.photo=null; $('obPhoto').src='logo.svg'; };
+ $('obRemovePhoto').onclick=function(){ obDraft.photo=null; $('obPhoto').src='logo.png'; };
  Array.prototype.forEach.call(document.querySelectorAll('[data-sec]'),function(b){ b.onclick=function(){
   var v=b.getAttribute('data-sec'); var i=obDraft.secondary.indexOf(v);
   if(i>=0) obDraft.secondary.splice(i,1); else obDraft.secondary.push(v);
@@ -1503,7 +1503,7 @@ SCREENS.profile=function(){
   ['about','💚',t('about'),'Version, principles, developer']];
  return topbar()+'<h1 class="screen-title">'+esc(t('profile'))+'</h1>'+
  '<div class="card"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">'+
- '<img class="avatar" alt="Your photo" src="'+(p.photo?esc(p.photo):'logo.svg')+'">'+
+ '<img class="avatar" alt="Your photo" src="'+(p.photo?esc(p.photo):'logo.png')+'">'+
  '<div style="flex:1;min-width:200px"><h2>'+esc(p.name||'Your name')+'</h2>'+
  '<p class="muted">'+(p.age?p.age+' years · ':'')+esc(heightDisp(p.heightCm))+' · '+esc(weightDisp(latestWeight()))+'</p>'+
  '<p class="muted">Goal: '+esc((S.goals&&S.goals.primary)||'General Fitness')+'</p>'+
@@ -1640,9 +1640,9 @@ BIND.privacy=function(){
   }); };});
 };
 SCREENS.about=function(){
- return backHead(t('about'),'Version 1.0.2','profile')+
- '<div class="card" style="text-align:center"><img src="logo.svg" alt="IntelliFit logo" style="width:150px;height:150px;object-fit:contain;border-radius:24px;background:var(--navy)">'+
- '<h2 style="margin-top:14px;font-size:1.7rem">IntelliFit</h2><p class="muted">Quiet intelligence. Your health. Your progress. One place.</p><p class="muted small" style="margin-top:6px">Version 1.0.2</p></div>'+
+ return backHead(t('about'),'Version 1.0.4','profile')+
+ '<div class="card" style="text-align:center"><img src="logo.png" alt="IntelliFit logo" style="width:150px;height:150px;object-fit:contain;border-radius:24px;background:var(--navy)">'+
+ '<h2 style="margin-top:14px;font-size:1.7rem">IntelliFit</h2><p class="muted">Quiet intelligence. Your health. Your progress. One place.</p><p class="muted small" style="margin-top:6px">Version 1.0.4</p></div>'+
  '<div class="card"><h2>Design principles, in plain words</h2>'+
  '<p class="muted">• <b>Honest data.</b> Measured, logged and estimated values are always labelled. Nothing is invented.<br>'+
  '• <b>Your device, your data.</b> Everything works offline and stays with you.<br>'+
@@ -1665,7 +1665,7 @@ SCREENS.quotes=function(){
   '<button type="button" class="icon-btn" data-qread="'+esc(x.text)+'" aria-label="Read aloud">🔊</button>'+
   '<button type="button" class="icon-btn" data-qshare="'+esc(x.text)+'" aria-label="Share quote">↗️</button></div>'; }
  return backHead(t('quotes'),'A little strength for today','wellness')+
- '<div class="card" style="text-align:center"><img src="logo.svg" alt="" style="width:74px;height:74px;object-fit:contain;border-radius:16px;background:var(--navy)">'+
+ '<div class="card" style="text-align:center"><img src="logo.png" alt="" style="width:74px;height:74px;object-fit:contain;border-radius:16px;background:var(--navy)">'+
  '<p class="quote-text" style="margin-top:14px;font-size:1.55rem">“'+esc(q.text)+'”</p><p class="muted" style="margin-top:8px">'+esc(q.cat)+'</p>'+
  '<div class="btn-row"><button type="button" class="btn" data-qfav="'+esc(q.text)+'">'+(S.quoteFavs.indexOf(q.text)>=0?'❤️ Saved':'🤍 Save')+'</button>'+
  '<button type="button" class="btn" data-qread="'+esc(q.text)+'">🔊 Read aloud</button>'+
@@ -1822,5 +1822,9 @@ function applySteps(count,source){
 /* Start */
 document.addEventListener('DOMContentLoaded',function(){
  initIntro();
- if(hasBridge()){ scheduleAllReminders(); } /* Health Connect loads lazily from Connected Devices, never at startup */
+ /* Only bridge call at load: tell Android the page is alive so the
+    native opening screen can step aside. Everything else deferred. */
+ window.__ifReady=true;
+ try{ if(hasBridge()) bridge('appReady'); }catch(e){}
+ setTimeout(function(){ try{ if(hasBridge()) scheduleAllReminders(); }catch(e){} },1500);
 });
