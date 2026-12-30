@@ -1,9 +1,9 @@
 'use strict';
-var CACHE = 'intellifit-v2';
+var CACHE = 'intellifit-v3';
 var SHELL = [
   './', './index.html', './css/app.css', './js/app.js',
   './js/data-foods.js', './js/data-quotes.js', './js/data-training.js',
-  './manifest.webmanifest', './logo.svg'
+  './manifest.webmanifest', './logo.png'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

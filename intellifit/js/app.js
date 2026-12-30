@@ -156,9 +156,10 @@ function renderNav(active){
 }
 var timers=[];
 function clearTimers(){ timers.forEach(function(x){clearInterval(x);}); timers=[]; try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){} }
-var navStack=[]; var navBack=false;
+var navStack=[]; var navBack=false; var scrollPos={};
 function go(name,param){
  clearTimers();
+ try{ var _sc=$('app'); if(_sc && route.name) scrollPos[route.name]=_sc.scrollTop; }catch(e){}
  if(!navBack && route.name && route.name!==name) navStack.push({name:route.name,param:route.param});
  route={name:name,param:param||null};
  try{ if(navBack) history.replaceState({screen:name},'','#'+name); else history.pushState({screen:name},'','#'+name); }catch(e){}
@@ -168,7 +169,7 @@ function go(name,param){
  var fn = SCREENS[name] || SCREENS.today;
  $('app').innerHTML = fn(param);
  bindCommon(); if(BIND[name]) BIND[name](param);
- window.scrollTo(0,0);
+ try{ $('app').scrollTop = scrollPos[name]||0; }catch(e){}
 }
 /* One-step-back: exits only from Today (home dashboard). Returns true if handled. */
 window.IFBack=function(){
@@ -239,11 +240,11 @@ function shareText(text){
  if(navigator.clipboard){ navigator.clipboard.writeText(text).then(function(){toast('Copied. You can paste it anywhere.');}); return; }
  toast(text);
 }
-var IPHONE_LINK='https://tinwalashabbir19-ctrl.github.io/dastavej/intellifit/';
+var IPHONE_LINK='https://tinwalashabbir19-ctrl.github.io/intellifit/';
 function shareApp(kind){
  if(kind==='android'){
   if(hasBridge() && bridge('shareApk')!==undefined){ toast('Choose WhatsApp or any app to send the IntelliFit Android file.'); return; }
-  shareText('IntelliFit for Android: please ask for the IntelliFit-v1.0.4.apk file, shared from inside the IntelliFit Android app (Profile, App Settings, Share IntelliFit, Share Android APK). Download the file on the Android phone, tap it, and tap Install. If the phone asks, allow installing from that app once.');
+  shareText('IntelliFit for Android: please ask for the IntelliFit-v1.0.5.apk file, shared from inside the IntelliFit Android app (Profile, App Settings, Share IntelliFit, Share Android APK). Download the file on the Android phone, tap it, and tap Install. If the phone asks, allow installing from that app once.');
   return;
  }
  shareText('IntelliFit for iPhone: open this link in Safari: '+IPHONE_LINK+' then tap Share, tap Add to Home Screen, and open IntelliFit from the Home Screen. Quiet intelligence. Your health. Your progress. One place.');
@@ -1332,7 +1333,7 @@ BIND.devices=function(){
   var brand=brandById(S.devicePrefs.brand); bleScanBrand=brand?brand.name:null;
   if(!hasBridge()){ toast('Bluetooth is not available in the iPhone web version. Manual logging is the honest route.'); return; }
   S.devicePrefs.bleStatus='Scanning for your '+(brand?brand.name:'')+' device… keep it nearby and awake.'; save(); go('devices');
-  bridge('bleScan'); window.scrollTo({top:0,behavior:'smooth'});
+  bridge('bleScan'); try{ $('app').scrollTo({top:0,behavior:'smooth'}); }catch(e){}
  };
  var bc=$('brandCheckBtn'); if(bc) bc.onclick=checkConnection;
  var scan=$('bleScanBtn'); if(scan) scan.onclick=function(){
@@ -1640,9 +1641,9 @@ BIND.privacy=function(){
   }); };});
 };
 SCREENS.about=function(){
- return backHead(t('about'),'Version 1.0.4','profile')+
+ return backHead(t('about'),'Version 1.0.5','profile')+
  '<div class="card" style="text-align:center"><img src="logo.png" alt="IntelliFit logo" style="width:150px;height:150px;object-fit:contain;border-radius:24px;background:var(--navy)">'+
- '<h2 style="margin-top:14px;font-size:1.7rem">IntelliFit</h2><p class="muted">Quiet intelligence. Your health. Your progress. One place.</p><p class="muted small" style="margin-top:6px">Version 1.0.4</p></div>'+
+ '<h2 style="margin-top:14px;font-size:1.7rem">IntelliFit</h2><p class="muted">Quiet intelligence. Your health. Your progress. One place.</p><p class="muted small" style="margin-top:6px">Version 1.0.5</p></div>'+
  '<div class="card"><h2>Design principles, in plain words</h2>'+
  '<p class="muted">• <b>Honest data.</b> Measured, logged and estimated values are always labelled. Nothing is invented.<br>'+
  '• <b>Your device, your data.</b> Everything works offline and stays with you.<br>'+
@@ -1819,8 +1820,33 @@ function applySteps(count,source){
  S.devicePrefs.stepsToday=S.logs.steps[k]; S.devicePrefs.stepsDate=k; S.devicePrefs.stepsSource=source;
 }
 
+/* App-shell viewport: track the visible viewport so the iPhone
+   keyboard shrinks the shell instead of pushing the page around.
+   Header and bottom navigation stay fixed; only #app scrolls. */
+function fitViewport(){
+ try{
+  var vv=window.visualViewport;
+  var h=vv?vv.height:window.innerHeight;
+  var kb=vv?Math.max(0,window.innerHeight-vv.height-(vv.offsetTop||0)):0;
+  document.documentElement.style.setProperty('--vvh',h+'px');
+  document.documentElement.style.setProperty('--kb',kb+'px');
+ }catch(e){}
+}
+try{
+ fitViewport();
+ if(window.visualViewport){ visualViewport.addEventListener('resize',fitViewport); visualViewport.addEventListener('scroll',fitViewport); }
+ window.addEventListener('resize',fitViewport);
+ window.addEventListener('orientationchange',function(){ setTimeout(fitViewport,120); });
+ document.addEventListener('focusin',function(e){
+  var t=e.target;
+  if(t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)){
+   setTimeout(function(){ try{ t.scrollIntoView({block:'center',behavior:'smooth'}); }catch(err){} },320);
+  }
+ });
+}catch(e){}
 /* Start */
 document.addEventListener('DOMContentLoaded',function(){
+ fitViewport();
  initIntro();
  /* Only bridge call at load: tell Android the page is alive so the
     native opening screen can step aside. Everything else deferred. */
