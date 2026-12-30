@@ -252,8 +252,8 @@ function shareSectionHTML(){
  return '<div class="card"><h2>📤 Share IntelliFit</h2>'+
  '<p class="muted">Send IntelliFit to family and friends. Android and iPhone versions are shared separately, please choose the right one for their phone.</p>'+
  '<div class="btn-row" style="flex-direction:column;align-items:stretch">'+
- '<button type="button" class="btn primary" data-share-app="android" style="min-height:64px;font-size:1.08rem;width:100%">🤖 Share Android APK</button>'+
- '<button type="button" class="btn" data-share-app="iphone" style="min-height:64px;font-size:1.08rem;width:100%">🍎 Share iPhone version</button></div>'+
+ '<button type="button" class="btn primary" data-share-app="android" style="min-height:64px;font-size:1.08rem;width:100%;flex:none">🤖 Share Android APK</button>'+
+ '<button type="button" class="btn" data-share-app="iphone" style="min-height:64px;font-size:1.08rem;width:100%;flex:none">🍎 Share iPhone version</button></div>'+
  '<p class="muted small" style="margin-top:10px">'+(hasBridge()?'Share Android APK sends the actual IntelliFit install file from this phone. Share iPhone version sends the iPhone install link with simple steps.':'Share iPhone version sends the iPhone install link with simple steps. Share Android APK sends simple instructions for getting the Android install file.')+'</p></div>';
 }
 function downloadFile(name,content,mime){
