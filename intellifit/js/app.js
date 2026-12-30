@@ -220,6 +220,9 @@ function bindCommon(){
  Array.prototype.forEach.call(document.querySelectorAll('.back-btn'), function(b){
   b.addEventListener('click', function(ev){ ev.stopPropagation(); haptic(15); if(!window.IFBack()) go(b.getAttribute('data-go')||'today'); });
  });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-share-app]'), function(b){
+  b.addEventListener('click', function(){ haptic(15); shareApp(b.getAttribute('data-share-app')); });
+ });
  Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function(b){
   if(b.classList.contains('back-btn')) return;
   b.addEventListener('click', function(){ haptic(15); go(b.getAttribute('data-go'), b.getAttribute('data-param')); });
@@ -235,6 +238,23 @@ function shareText(text){
  if(navigator.share){ navigator.share({text:text}).catch(function(){}); return; }
  if(navigator.clipboard){ navigator.clipboard.writeText(text).then(function(){toast('Copied. You can paste it anywhere.');}); return; }
  toast(text);
+}
+var IPHONE_LINK='https://tinwalashabbir19-ctrl.github.io/dastavej/intellifit/';
+function shareApp(kind){
+ if(kind==='android'){
+  if(hasBridge() && bridge('shareApk')!==undefined){ toast('Choose WhatsApp or any app to send the IntelliFit Android file.'); return; }
+  shareText('IntelliFit for Android: please ask for the IntelliFit-v1.0.2.apk file, shared from inside the IntelliFit Android app (Profile, App Settings, Share IntelliFit, Share Android APK). Download the file on the Android phone, tap it, and tap Install. If the phone asks, allow installing from that app once.');
+  return;
+ }
+ shareText('IntelliFit for iPhone: open this link in Safari: '+IPHONE_LINK+' then tap Share, tap Add to Home Screen, and open IntelliFit from the Home Screen. Quiet intelligence. Your health. Your progress. One place.');
+}
+function shareSectionHTML(){
+ return '<div class="card"><h2>📤 Share IntelliFit</h2>'+
+ '<p class="muted">Send IntelliFit to family and friends. Android and iPhone versions are shared separately, please choose the right one for their phone.</p>'+
+ '<div class="btn-row" style="flex-direction:column;align-items:stretch">'+
+ '<button type="button" class="btn primary" data-share-app="android" style="min-height:64px;font-size:1.08rem;width:100%">🤖 Share Android APK</button>'+
+ '<button type="button" class="btn" data-share-app="iphone" style="min-height:64px;font-size:1.08rem;width:100%">🍎 Share iPhone version</button></div>'+
+ '<p class="muted small" style="margin-top:10px">'+(hasBridge()?'Share Android APK sends the actual IntelliFit install file from this phone. Share iPhone version sends the iPhone install link with simple steps.':'Share iPhone version sends the iPhone install link with simple steps. Share Android APK sends simple instructions for getting the Android install file.')+'</p></div>';
 }
 function downloadFile(name,content,mime){
  if(hasBridge()){ var r=bridge('saveFile',name,content,mime||'text/plain'); if(r!==undefined){ toast('Saved '+name); return; } }
@@ -1170,9 +1190,7 @@ SCREENS.devices=function(){
  '<div id="brandCard">'+(brand?brandCardHTML(brand):'<p class="muted" style="margin-top:12px">No brand chosen yet.</p>')+'</div></div>';
  /* 4. Health Connect fallback + step counter */
  html+='<div class="card"><h2>🔄 Optional fallback: Health Connect</h2>'+
- (hasBridge()?'<p class="muted">If your brand locks full data in its own app, this optional route can bring steps, sleep and heart rate into IntelliFit. Status: <b>'+esc(dp.healthStatus||'Not checked yet')+'</b></p>'+
- '<p class="muted small">'+(dp.lastSync?'Last sync: '+esc(new Date(dp.lastSync).toLocaleString()):'No sync yet.')+'</p>'+
- '<div class="btn-row"><button type="button" class="btn primary" id="hcConnectBtn">Connect Health Connect</button><button type="button" class="btn" id="hcRefreshBtn">Refresh data</button></div>'+
+ (hasBridge()?'<p class="muted">Health Connect needs a later safe integration step in IntelliFit, so it is not active in this version. Direct Bluetooth and Wi-Fi connection above, the phone step counter below and manual logging work now. IntelliFit never invents watch data.</p>'+
  '<div id="checkResult">'+(checkState?'<div class="notice">'+esc(checkState)+'</div>':'')+'</div>'
  :'<p class="muted">Health Connect is an Android feature. On iPhone, Apple Health cannot be read by web apps, so manual logging is the honest route.</p>')+
  '<hr class="sep"><h3>👟 Phone step counter</h3><p class="muted">Your phone can count steps itself. '+(todaySteps()!=null?'Steps today: <b>'+todaySteps().toLocaleString()+'</b>.':'No steps counted yet today.')+'</p>'+
@@ -1189,7 +1207,7 @@ SCREENS.devices=function(){
  '3. For heart rate, switch on heart-rate broadcast in the watch settings if your model has it (Garmin and Amazfit/Zepp usually need this).<br>'+
  '4. If pairing fails, in phone Bluetooth settings forget the device, then scan and connect here again.<br>'+
  '5. Allow IntelliFit to run in the background: phone Settings, Apps, IntelliFit, Battery, Unrestricted.</p>'+
- '<p class="muted" style="margin-top:10px">Still no data? Your brand may lock it in its own app. Use the optional Health Connect fallback above, or manual logging. IntelliFit never invents watch data.</p></div>';
+ '<p class="muted" style="margin-top:10px">Still no data? Your brand may lock it in its own app. Health Connect needs a later safe integration step, so please use manual logging for now. IntelliFit never invents watch data.</p></div>';
  return html;
 };
 function bleListHTML(){
@@ -1242,14 +1260,14 @@ function brandCardHTML(b){
   html+='<p class="muted" style="margin-top:10px">Heart-rate broadcast availability varies by model. '+(b.hrNote?esc(b.hrNote):'')+'</p>';
  if(b.indian)
   html+='<div class="notice">Some app versions do not share data with Health Connect. If no data arrives after syncing, IntelliFit will use your phone step counter and manual logging instead. Your watch data is never invented.</div>';
- html+='<h3 style="margin-top:16px">Optional fallback: sync through '+esc(b.app)+'</h3>'+
+ html+='<h3 style="margin-top:16px">Optional fallback: sync through '+esc(b.app)+'</h3><p class="muted">Health Connect needs a later safe integration step in IntelliFit, so this fallback is not active in this version. The steps below prepare your watch app for when it arrives; direct connection above and manual logging work now.</p>'+
  '<p class="muted"><b>Android:</b> '+esc(b.android)+'</p>'+
  '<p class="muted" style="margin-top:8px"><b>iPhone:</b> '+esc(b.iphone)+'</p>'+
  '<p class="muted small" style="margin-top:8px">'+(dp.lastSync?'Last sync: '+esc(new Date(dp.lastSync).toLocaleString()):'No sync yet.')+'</p>'+
  '<div class="btn-row"><button type="button" class="btn" id="brandCheckBtn">Check connection</button>'+
  '<button type="button" class="btn" data-go="today">Manual logging</button></div>'+
  '<div id="brandCheckResult">'+(checkState?'<div class="notice">'+esc(checkState)+'</div>':'')+'</div>'+
- '<h3 style="margin-top:16px">Troubleshooting</h3><p class="muted">1. Watch nearby, Bluetooth on, watch awake.<br>2. Disconnect the watch from other apps or phones first, one connection at a time.<br>3. Switch on heart-rate broadcast in watch settings if available.<br>4. Forget the device in phone Bluetooth settings and pair again here.<br>5. For the fallback: open '+esc(b.app)+' and sync the watch first, allow it to run in the background (battery unrestricted), re-check Health Connect permissions for steps, sleep and heart rate, then tap Check connection again.</p>';
+ '<h3 style="margin-top:16px">Troubleshooting</h3><p class="muted">1. Watch nearby, Bluetooth on, watch awake.<br>2. Disconnect the watch from other apps or phones first, one connection at a time.<br>3. Switch on heart-rate broadcast in watch settings if available.<br>4. Forget the device in phone Bluetooth settings and pair again here.<br>5. Sync the watch in '+esc(b.app)+' first and allow that app to run in the background (battery unrestricted). Health Connect needs a later safe integration step in IntelliFit, so for now use direct connection or manual logging.</p>';
  return html;
 }
 function checkConnection(){
@@ -1257,7 +1275,7 @@ function checkConnection(){
   checkState='On iPhone, web apps cannot read Apple Health or Bluetooth, so there is no connection to check. Please use manual logging, it is quick and honest.';
   if(route.name==='devices') go('devices'); return;
  }
- checkState='Checking… asking Health Connect for your latest data.';
+ checkState='Checking connection…';
  if(route.name==='devices') go('devices');
  var before=S.devicePrefs.lastHealthDataAt||0;
  bridge('healthConnectStatus'); bridge('healthConnectRefresh');
@@ -1270,7 +1288,7 @@ function checkConnection(){
   else if(dp.healthHasData)
    checkState='Connected — data received earlier. Last sync: '+(dp.lastSync?new Date(dp.lastSync).toLocaleString():'unknown')+'. Tap Refresh data for the latest.';
   else
-   checkState='Not connected yet, or Health Connect is unavailable on this phone. Tap Connect Health Connect above and allow steps, sleep and heart rate. Direct Bluetooth connection at the top of this screen may also work for your device.';
+   checkState='Health Connect needs a later safe integration step in IntelliFit, so it is not active in this version. Direct Bluetooth connection at the top of this screen, the phone step counter and manual logging work now.';
   if(route.name==='devices') go('devices');
  },2600);
 }
@@ -1336,7 +1354,7 @@ BIND.devices=function(){
  Array.prototype.forEach.call(document.querySelectorAll('[data-wifi-connect]'),function(b){ b.onclick=function(){
   if(bridge('wifiConnect',b.getAttribute('data-wifi-connect'))===undefined) toast('Wi-Fi connect is not available in this version yet.');
   else toast('Connecting to Wi-Fi device…'); };});
- var hc=$('hcConnectBtn'); if(hc) hc.onclick=function(){ bridge('healthConnectConnect'); toast('Opening Health Connect permission…'); };
+ var hc=$('hcConnectBtn'); if(hc) hc.onclick=function(){ bridge('healthConnectConnect'); toast('Health Connect needs a later safe integration step.'); };
  var hr=$('hcRefreshBtn'); if(hr) hr.onclick=checkConnection;
  var ss=$('stepStartBtn'); if(ss) ss.onclick=function(){ bridge('startStepCounter'); toast('Phone step counter started.'); };
  var sp=$('stepStopBtn'); if(sp) sp.onclick=function(){ bridge('stopStepCounter'); toast('Phone step counter stopped.'); };
@@ -1524,7 +1542,8 @@ SCREENS.settings=function(){
  sw('introSound','Introduction sound',st.introSound)+
  sw('voice','Voice guidance in sessions',st.voice)+
  sw('haptics','Vibration feedback (haptics)',st.haptics)+
- '<div class="btn-row"><button type="button" class="btn" id="testTone">Play introduction tone</button></div></div>';
+ '<div class="btn-row"><button type="button" class="btn" id="testTone">Play introduction tone</button></div></div>'+
+ shareSectionHTML();
 };
 BIND.settings=function(){
  Array.prototype.forEach.call(document.querySelectorAll('[data-set]'),function(b){ b.onclick=function(){
@@ -1621,9 +1640,9 @@ BIND.privacy=function(){
   }); };});
 };
 SCREENS.about=function(){
- return backHead(t('about'),'Version 1.0.0','profile')+
+ return backHead(t('about'),'Version 1.0.2','profile')+
  '<div class="card" style="text-align:center"><img src="logo.svg" alt="IntelliFit logo" style="width:150px;height:150px;object-fit:contain;border-radius:24px;background:var(--navy)">'+
- '<h2 style="margin-top:14px;font-size:1.7rem">IntelliFit</h2><p class="muted">Quiet intelligence. Your health. Your progress. One place.</p><p class="muted small" style="margin-top:6px">Version 1.0.0</p></div>'+
+ '<h2 style="margin-top:14px;font-size:1.7rem">IntelliFit</h2><p class="muted">Quiet intelligence. Your health. Your progress. One place.</p><p class="muted small" style="margin-top:6px">Version 1.0.2</p></div>'+
  '<div class="card"><h2>Design principles, in plain words</h2>'+
  '<p class="muted">• <b>Honest data.</b> Measured, logged and estimated values are always labelled. Nothing is invented.<br>'+
  '• <b>Your device, your data.</b> Everything works offline and stays with you.<br>'+
@@ -1693,6 +1712,7 @@ function parseMaybeJson(v){ if(typeof v==='string'){ try{return JSON.parse(v);}c
 window.IFNative={
  onHealthData:function(json){
   var d=parseMaybeJson(json)||{}; var dp=S.devicePrefs;
+  if(d.available===false){ dp.healthStatus=d.message||'Health Connect needs a later safe integration step in IntelliFit, so it is not active in this version.'; save(); if(route.name==='devices'||route.name==='today') go(route.name); return; }
   dp.lastSync=Date.now(); dp.lastHealthDataAt=Date.now();
   var has=false;
   if(d.steps!=null){ has=true; applySteps(+d.steps,'device'); }
@@ -1802,5 +1822,5 @@ function applySteps(count,source){
 /* Start */
 document.addEventListener('DOMContentLoaded',function(){
  initIntro();
- if(hasBridge()){ bridge('healthConnectStatus'); scheduleAllReminders(); }
+ if(hasBridge()){ scheduleAllReminders(); } /* Health Connect loads lazily from Connected Devices, never at startup */
 });

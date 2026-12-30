@@ -1,5 +1,5 @@
 'use strict';
-var CACHE = 'intellifit-v1';
+var CACHE = 'intellifit-v2';
 var SHELL = [
   './', './index.html', './css/app.css', './js/app.js',
   './js/data-foods.js', './js/data-quotes.js', './js/data-training.js',
