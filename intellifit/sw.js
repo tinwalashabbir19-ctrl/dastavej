@@ -3,7 +3,7 @@ var CACHE = 'intellifit-v3';
 var SHELL = [
   './', './index.html', './css/app.css', './js/app.js',
   './js/data-foods.js', './js/data-quotes.js', './js/data-training.js',
-  './manifest.webmanifest', './logo.png'
+  './manifest.webmanifest', './logo.svg'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
